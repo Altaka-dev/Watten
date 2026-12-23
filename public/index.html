@@ -87,20 +87,20 @@
   <h2>Menü</h2>
   <label for="vol">Lautstärke</label>
   <div class="row volrow"><input type="range" id="vol" min="0" max="100"><button id="btn-mute" class="btn"></button></div>
-  <div class="stack"><button id="btn-emute" class="btn"></button><button id="btn-stats" class="btn">Statistik</button><button id="btn-rules" class="btn">Regeln</button><button id="btn-leave" class="btn">Tisch verlassen</button></div>
+  <div class="stack"><button id="btn-safe" class="btn" aria-describedby="safe-note"></button><p id="safe-note" class="small note">Mit Vertippschutz hebt der erste Tipp die Karte an, erst der zweite spielt sie.</p><button id="btn-emute" class="btn"></button><button id="btn-stats" class="btn">Statistik</button><button id="btn-rules" class="btn">Regeln</button><button id="btn-leave" class="btn">Tisch verlassen</button></div>
   <form method="dialog"><button class="btn primary wide">Weiterspielen</button></form>
 </dialog>
 <dialog id="dlg-rules">
   <h2>So wird gewattet</h2>
-  <p><b>Stärke der Karten:</b> Max (Herz-König), Bell (Schellen-Siebener), Spitz (Eichel-Siebener), dann der Haubi (Schlag in der Trumpffarbe), die übrigen Schläge, die Trümpfe und zuletzt die ausgespielte Farbe. Bei gleichen Schlägen gewinnt der zuerst gespielte.</p>
+  <p><b>Stärke der Karten:</b> Max (Herz-König), Bell (Schell-Siebener), Spitz (Eichel-Siebener), dann der Haubi (Schlag in der Trumpffarbe), die übrigen Schläge, die Trümpfe und zuletzt die ausgespielte Farbe. Bei gleichen Schlägen gewinnt der zuerst gespielte.</p>
   <p><b>Abheben:</b> Rechts vom Geber wird abgehoben. Liegt unten eine Kritische, darfst du sie nehmen; dann schaut der Geber, und so weiter. Findet einer keine Kritische, wird ausgeteilt.</p>
-  <p><b>Ansage:</b> Links vom Geber wird der Schlag angesagt, der Geber sagt den Trumpf. Ansagen kannst du nur, was du auf der Hand hast: Tippe auf die Karte.</p>
+  <p><b>Ansage:</b> Links vom Geber wird der Schlag angesagt, der Geber sagt den Trumpf. Ansagen kannst du nur, was du auf der Hand hast: Tippe auf die Karte. Zu viert sehen die andern zwei ihr Blatt erst, wenn Schlag und Trumpf angesagt sind.</p>
   <p><b>Schlagtausch und Schönere:</b> Bis Schlag und Trumpf angesagt sind, können die zwei Ansager einander anbieten, Schlag und Trumpf zu tauschen oder sich beide fünf neue Karten geben zu lassen. Das geht beliebig oft, bis einer ablehnt. War der Schlag schon angesagt, wird er danach neu angesagt.</p>
   <p><b>Trumpf-Oder:</b> Eröffnet der Haubi den ersten Stich, müssen alle anderen Trumpf oder eine Kritische spielen. Wer beides nicht hat, spielt, was er will. Sonst gilt freie Kartenwahl.</p>
-  <p><b>Runde:</b> Drei Stiche gewinnen, das zählt 2 Punkte. Wer bietet, erhöht um einen Punkt. Die Gegner halten oder gehen. Danach dürfen nur sie weiter erhöhen.</p>
+  <p><b>Runde:</b> Drei Stiche gewinnen, das zählt 2 Punkte. Wer bietet, erhöht um einen Punkt. Die Gegner halten oder gehen. Danach dürfen nur sie weiter erhöhen. Wer antworten muss, kann vorher den Partner fragen, wie gut er aufgestellt ist. Das sehen nur die zwei.</p>
   <p><b>Gestrichen:</b> Ab 13 Punkten entscheidet das Team nach der Ansage, ob es spielt. Geht es, bekommen die Gegner 2 Punkte. Spielt es, zählt die Runde 3, und es wird nicht geboten.</p>
   <p><b>Hinschmeißen:</b> Wer schlechte Karten hat, kann jederzeit hinschmeißen. Die Gegner gewinnen die Runde und bekommen den aktuellen Rundenwert.</p>
-  <p><b>Deuten:</b> Rechte Schulter (die mit der goldenen Klappe): Ich habe den Haubi. Linke Schulter ein- bis dreimal: so viele weitere Schläge. Kussmund: Max. Rechtes Auge: Bell. Linkes Auge: Spitz. Tippe dazu auf die Schultern deiner Figur oder auf die drei Knöpfe daneben. Alle sehen es, und bluffen ist erlaubt.</p>
+  <p><b>Deuten:</b> Rechte Schulter (die mit der goldenen Klappe): Ich habe den Haubi. Linke Schulter ein- bis dreimal: so viele weitere Schläge. Kussmund: Max. Rechtes Auge: Bell. Linkes Auge: Spitz. Nach oben schauen: gar nichts. Tippe dazu auf die Schultern deiner Figur oder auf die vier Knöpfe daneben. Alle sehen es, und bluffen ist erlaubt.</p>
   <p><b>Zu zweit:</b> Gleiche Regeln, nur eins gegen eins: Der eine gibt und sagt den Trumpf, der andere hebt ab, sagt den Schlag und spielt aus.</p>
   <p><b>Bummerl:</b> Wer eine Partie bis 15 verliert, bekommt ein Bummerl, und es geht bei null weiter. Wer zuerst die eingestellte Zahl an Bummerln hat, hat das Spiel verloren.</p>
   <form method="dialog"><button class="btn primary">Schließen</button></form>

@@ -1,7 +1,7 @@
 'use strict';
 /* Figuren am Tisch: übereinanderliegende Felder eines Bogens aus avatare/, siehe AVATARE in zeichen.js. */
 const Figuren = (() => {
-  const EBENEN = ['tisch', 'schulter-r', 'schulter-l', 'rahmen', 'lid-r', 'lid-l', 'mund', 'kuss'];
+  const EBENEN = ['tisch', 'schulter-r', 'schulter-l', 'rahmen', 'lid-r', 'lid-l', 'mund', 'kuss', 'hoch'];
   const busy = new WeakMap();
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const info = (id) => ZEICHEN.AVATARE.find((a) => a.id === id) || ZEICHEN.AVATARE[0];
@@ -17,9 +17,9 @@ const Figuren = (() => {
     d.className = 'fig'; in_.className = 'f-innen';
     EBENEN.forEach((e, n) => {
       const i = document.createElement('i'); i.className = 'f-' + e;
-      i.style.backgroundImage = `url(avatare/${a.id}.webp)`; i.style.backgroundPosition = `${((n % 4) * 100) / 3}% ${n < 4 ? 0 : 100}%`; in_.append(i);
+      i.style.backgroundImage = `url(avatare/${a.id}.webp?v=2)`; i.style.backgroundPosition = `${((n % 4) * 100) / 3}% ${Math.floor(n / 4) * 50}%`; in_.append(i);
     });
-    in_.lastChild.style.transformOrigin = `${a.kuss[0]}% ${a.kuss[1]}%`;
+    part(in_, 'kuss').style.transformOrigin = `${a.kuss[0]}% ${a.kuss[1]}%`;
     d.append(in_); idle(d);
     return d;
   }
@@ -36,6 +36,10 @@ const Figuren = (() => {
       anim(part(d, 'kuss'), [{ opacity: 1, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.45)', offset: 0.35 }, { opacity: 1, transform: 'scale(1.45)', offset: 0.7 }, { opacity: 1, transform: 'scale(.7)' }], ZEICHEN.DAUER);
     },
     augeRechts(d) { zeig(d, 'lid-r', ZEICHEN.DAUER * 0.9); },
+    hoch(d) {
+      zeig(d, 'hoch', ZEICHEN.DAUER);
+      anim(part(d, 'innen'), [{ transform: 'perspective(420px) rotateX(0)' }, { transform: 'perspective(420px) rotateX(32deg)', offset: 0.25 }, { transform: 'perspective(420px) rotateX(32deg)', offset: 0.75 }, { transform: 'perspective(420px) rotateX(0)' }], ZEICHEN.DAUER);
+    },
     augeLinks(d) { zeig(d, 'lid-l', ZEICHEN.DAUER * 0.9); },
   };
 
@@ -45,13 +49,13 @@ const Figuren = (() => {
     busy.set(d, true); d.classList.add('deutet'); // kommt kurz näher, damit man es auch am Handy erkennt
     try {
       await wait(150);
-      if (m.krit) { GESTEN[ZEICHEN.KRITISCHE_ZEICHEN[m.krit].geste](d); await wait(ZEICHEN.DAUER); }
+      if (m.krit) { GESTEN[(ZEICHEN.KRITISCHE_ZEICHEN[m.krit] || ZEICHEN.WEITERE_ZEICHEN[m.krit]).geste](d); await wait(ZEICHEN.DAUER); }
       if (m.right) { shrug(d, 'r'); await wait(ZEICHEN.DAUER); }
       for (let i = 0; i < m.left; i++) { shrug(d, 'l'); await wait(ZEICHEN.DAUER); }
     } finally { d.classList.remove('deutet'); await wait(400); busy.set(d, false); }
   }
 
-  /** Von allein: beide Augen blinzeln gleichzeitig, die Figur wippt leicht. Nie Schulter, ein Auge oder Kuss. */
+  /** Von allein: beide Augen blinzeln gleichzeitig, die Figur wippt leicht. Nie Schulter, ein Auge, Kuss oder Blick nach oben. */
   async function idle(d) {
     await wait(300);
     while (d.isConnected) {

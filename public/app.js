@@ -71,6 +71,10 @@ function receive(m) {
     case 'joined': closeDialogs(); remember({ code: m.code, token: m.token, name: $('in-name').value.trim() || (session || saved || {}).name }); queue.length = 0; state = null; break;
     case 'state': queue.push(m); pump(); break;
     case 'notice': notice(m); break;
+    case 'nudge':
+      Klang.play('stups', true); toast('Du bist dran!', 2500);
+      try { navigator.vibrate && navigator.vibrate([180, 90, 180]); } catch { /* nicht erlaubt */ }
+      break;
     case 'sign': { const d = state && state.game && seatDom[posOf(m.seat)]; if (d && d.fig) Figuren.sign(d.fig, m); break; }
     case 'emote': showEmote(m); break;
     case 'stats': showStats(m); break;
@@ -351,7 +355,7 @@ function sendSign(m) {
   clearTimeout(pauseTimer);
   pauseTimer = setTimeout(renderSignControls, pauseUntil - Date.now() + 20);
 }
-const kritButtons = Object.entries(ZEICHEN.KRITISCHE_ZEICHEN).map(([k, z]) => {
+const kritButtons = Object.entries({ ...ZEICHEN.KRITISCHE_ZEICHEN, ...ZEICHEN.WEITERE_ZEICHEN }).map(([k, z]) => {
   const b = el('button', 'kbtn', z.name); b.setAttribute('aria-label', `${z.name} deuten`);
   b.onclick = () => { if (Date.now() >= pauseUntil && !tapTimerActive()) sendSign({ krit: k }); };
   $('krits').append(b); return b;
@@ -394,12 +398,14 @@ document.addEventListener('pointerdown', (e) => { if (!$('emotes').hidden && !e.
 function renderMenu() {
   $('vol').value = Klang.mute ? 0 : Math.round(Klang.vol * 100);
   $('btn-mute').textContent = Klang.mute ? 'Ton an' : 'Ton aus';
+  $('btn-safe').textContent = safeTap ? 'Vertippschutz ausschalten' : 'Vertippschutz einschalten';
   $('btn-emute').textContent = emoteMute ? 'Emotes wieder anzeigen' : 'Emotes stummschalten';
 }
 $('btn-menu').onclick = () => { closeEmotes(); renderMenu(); $('dlg-menu').showModal(); };
 $('vol').oninput = () => { Klang.vol = $('vol').value / 100; $('btn-mute').textContent = 'Ton aus'; };
 $('vol').onchange = () => Klang.play('karte');
 $('btn-mute').onclick = () => { Klang.mute = !Klang.mute; renderMenu(); Klang.play('karte'); };
+$('btn-safe').onclick = () => { safeTap = !safeTap; lifted = null; store.set('localStorage', 'watten-vertippschutz', safeTap || null); renderMenu(); if (state && state.game) renderHand([]); };
 $('btn-emute').onclick = () => { emoteMute = !emoteMute; store.set('localStorage', 'watten-emotes-stumm', emoteMute || null); renderMenu(); };
 $('btn-stats').onclick = $('btn-lobby-stats').onclick = () => send({ type: 'stats' });
 function showStats(m) {
@@ -408,7 +414,8 @@ function showStats(m) {
   t.append(head);
   for (const p of m.list) { const r = el('tr'); r.append(el('td', '', p.name), ...['partien', 'siege', 'bummerl', 'stiche'].map((k) => el('td', '', p[k]))); t.append(r); }
   d.replaceChildren(el('h2', '', 'Statistik'), t);
-  if (!m.durable) d.append(el('p', 'small', 'Auf diesem kostenlosen Server geht die Statistik bei jedem Neustart verloren.'));
+  if (m.durable) d.append(el('p', 'small', 'Wird dauerhaft gespeichert.'));
+  else d.append(el('p', 'small', 'Auf diesem kostenlosen Server geht die Statistik bei jedem Neustart verloren.'));
   const f = el('form'); f.method = 'dialog'; f.append(el('button', 'btn primary', 'Schließen')); d.append(f);
   if (!d.open) d.showModal();
 }
@@ -451,15 +458,32 @@ function renderCenter() {
   }
 }
 
+/* Vertippschutz: erster Tipp hebt an, zweiter spielt. Standard ist ein Tipp. */
+let safeTap = !!store.get('localStorage', 'watten-vertippschutz'), lifted = null;
+function tapCard(b, card, run) {
+  if (!safeTap) { b.onclick = run; return; }
+  if (lifted === card) b.classList.add('hoch');
+  b.onclick = () => {
+    if (lifted === card) { lifted = null; run(); return; }
+    lifted = card;
+    $('hand').querySelectorAll('.hoch').forEach((x) => x.classList.remove('hoch'));
+    b.classList.add('hoch');
+    $('status').textContent = `${Cards.name(card)}: Nochmal tippen zum ${state.game.phase === 'play' ? 'Ausspielen' : 'Ansagen'}.`;
+  };
+}
+
 function renderHand(events) {
   const g = state.game, box = $('hand'); box.replaceChildren();
-  box.classList.toggle('deal', events.some((e) => e.t === 'deal' || (e.t === 'schoenere' && e.packets.some((p) => p.seat === state.seat))));
+  box.classList.toggle('deal', events.some((e) => e.t === 'deal' || (e.t === 'schoenere' && e.packets.some((p) => p.seat === state.seat)) || (e.t === 'trumpf' && ![g.schlagSeat, g.trumpfSeat].includes(state.seat))));
   const myTurn = g.phase === 'play' && g.turn === state.seat && !g.bid;
   const say = g.turn === state.seat && ['schlag', 'trumpf'].includes(g.phase) && !g.offer ? g.phase : null;
   box.classList.toggle('say', !!say);
+  if (!myTurn && !say) lifted = null;
+  const total = g.hand.length + g.hidden;
+  const fan = (b, k) => { const x = k - (total - 1) / 2; b.style.setProperty('--r', `${x * 4}deg`); b.style.setProperty('--y', `${x * x * 4}%`); };
   for (const [k, c] of sortHand(g.hand, g).entries()) {
-    const b = el('button', 'card'), x = k - (g.hand.length - 1) / 2;
-    b.style.setProperty('--r', `${x * 4}deg`); b.style.setProperty('--y', `${x * x * 4}%`); b.dataset.card = c; b.innerHTML = Cards.svg(c);
+    const b = el('button', 'card');
+    fan(b, k); b.dataset.card = c; b.innerHTML = Cards.svg(c);
     b.setAttribute('aria-label', Cards.name(c));
     if (say) {
       // Ansagen: Die angetippte Karte bestimmt Schlag oder Trumpf
@@ -467,14 +491,17 @@ function renderHand(events) {
       const tag = el('span', 'tag haubi'); if (say === 'trumpf') tag.innerHTML = Cards.icon(c[0]);
       tag.append(what); b.append(tag); b.classList.add('can');
       b.setAttribute('aria-label', `${what} ansagen (${Cards.name(c)})`);
-      b.onclick = () => act({ type: say, card: c });
+      tapCard(b, c, () => act({ type: say, card: c }));
       box.append(b); continue;
     }
     const t = tagFor(c, g); if (t) b.append(el('span', 'tag ' + t[0], t[1]));
-    if (myTurn && g.legal.includes(c)) { b.classList.add('can'); b.onclick = () => act({ type: 'play', card: c }); }
+    if (myTurn && g.legal.includes(c)) { b.classList.add('can'); tapCard(b, c, () => act({ type: 'play', card: c })); }
     else { b.disabled = true; if (myTurn) b.classList.add('no'); }
     box.append(b);
   }
+  // Wer nichts ansagt, sieht sein Blatt erst nach der Ansage. Der Server schickt vorher nur die Anzahl.
+  for (let k = 0; k < g.hidden; k++) { const b = el('div', 'card'); b.innerHTML = Cards.back; fan(b, g.hand.length + k); box.append(b); }
+  box.setAttribute('aria-label', g.hidden ? `${g.hidden} verdeckte Karten` : 'Deine Karten');
 }
 
 let cutPos = 16;
@@ -524,6 +551,7 @@ function renderPanel() {
       else if (mine) text = 'Tippe auf die Karte, deren Schlag du ansagst.';
       else if (g.trumpfSeat === me) text = `${who} sagt den Schlag an, dann du den Trumpf.`;
       else text = `${who} sagt den Schlag an.`;
+      if (g.hidden) text += ' Dein Blatt siehst du nach der Ansage.';
       for (const t of g.offers) btn(`${OFFER[t]} anbieten`, '', () => act({ type: 'offer', offer: t }));
       break;
     }
@@ -538,9 +566,18 @@ function renderPanel() {
       if (g.bid) {
         if (g.bid.team !== team(me)) {
           text = `${nm(g.bid.seat)} bietet ${g.bid.value}. ${two() ? 'Hältst du?' : 'Haltet ihr?'}`;
+          const ask = state.ask, pal = (me + 2) % 4;
+          if (ask && ask.to === me && ask.answer == null) {
+            text = `${nm(ask.from)} fragt: Wie gut bist du aufgestellt?`;
+            ZEICHEN.FRAGE.antworten.forEach((a, n) => btn(a, 'antwort', () => send({ type: 'answerAsk', n })));
+          }
           btn(`Halten, zählt ${g.bid.value}`, 'primary', () => act({ type: 'hold' }));
-          btn(`Gehen, ${g.value} für ${them()}`, 'danger', () => act({ type: 'fold' }));
+          btn(`Gehen, kostet ${g.value}`, 'danger', () => act({ type: 'fold' }));
+          if (!two() && !ask && state.players[pal].online) btn(`${nm(pal)} fragen`, '', () => send({ type: 'ask' }));
         } else text = `${g.bid.seat === me ? 'Du bietest' : nm(g.bid.seat) + ' bietet'} ${g.bid.value}. ${two() ? `${foe()} überlegt.` : 'Die andern überlegen.'}`;
+        const q = state.ask;
+        if (q && q.answer != null) text += ` ${q.to === me ? 'Deine Antwort' : nm(q.to)}: „${ZEICHEN.FRAGE.antworten[q.answer]}“.`;
+        else if (q && q.to !== me) text += ` ${nm(q.to)} ist gefragt.`;
       } else {
         const oder = g.trickNo === 1 && g.trick.length && g.trick[0].card === g.trumpf + g.schlag;
         text = mine ? (oder ? (g.legal.length < g.hand.length || g.hand.every((c) => c[0] === g.trumpf || KRIT[c]) ? 'Trumpf oder Kritisch! Du bist dran.' : 'Kein Trumpf, keine Kritische: Du darfst alles spielen.') : g.trick.length ? 'Du bist dran.' : 'Du spielst aus.') : `${who} ist am Zug.`;
@@ -555,6 +592,13 @@ function renderPanel() {
       }
       break;
     case 'trickEnd': text = g.winner === me ? 'Der Stich gehört dir.' : `Der Stich geht an ${nm(g.winner)}.`; break;
+  }
+  // Verträumt: Die andern dürfen einen Bot einwechseln, der Vertretene kann jederzeit zurück
+  if (state.players[me].standin) {
+    text = 'Ein Bot spielt gerade für dich.';
+    box.replaceChildren(); btn('Selber weiterspielen', 'primary', () => send({ type: 'back' }));
+  } else if (state.idle.length && !state.idle.includes(me)) {
+    btn(`Bot für ${state.idle.map((i) => nm(i)).join(' und ')}`, 'stups', () => send({ type: 'takeOver' }));
   }
   status.textContent = text; status.classList.toggle('mine', myMove(g));
 }

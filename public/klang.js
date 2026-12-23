@@ -29,6 +29,7 @@ const Klang = (() => {
     o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.02);
   }
   const S = {
+    stups(t) { [0, 0.22].forEach((d) => { tone(t + d, 988, 985, 0.35, 0.5, 'triangle'); tone(t + d, 1480, 1476, 0.25, 0.2); }); },
     karte(t) { burst(t, 0.07, 2600, 0.8, 0.7); tone(t, 170, 70, 0.09, 0.5); },
     mischen(t) { for (let i = 0; i < 26; i++) burst(t + i * 0.042 + Math.random() * 0.012, 0.03, 3200 + Math.random() * 1800, 1.4, 0.2 + (i % 9) * 0.02); },
     klopfen(t) { for (const d of [0, 0.17]) { tone(t + d, 210, 95, 0.11, 0.9, 'triangle'); burst(t + d, 0.05, 900, 1.2, 0.6); } },
@@ -36,7 +37,7 @@ const Klang = (() => {
     gross(t) { tone(t, 120, 48, 0.4, 0.9); burst(t, 0.25, 500, 0.6, 0.6, 'lowpass'); [392, 523, 659].forEach((f) => tone(t + 0.08, f, f, 0.7, 0.16, 'triangle')); },
   };
   return {
-    play(n) { if (!ctx || mute || document.hidden || ctx.state !== 'running') return; try { S[n](ctx.currentTime + 0.005); } catch { /* egal */ } },
+    play(n, auchVerdeckt) { if (!ctx || mute || (document.hidden && !auchVerdeckt) || ctx.state !== 'running') return; try { S[n](ctx.currentTime + 0.005); } catch { /* egal */ } },
     get vol() { return vol; }, set vol(v) { vol = v; if (v > 0) mute = false; apply(); },
     get mute() { return mute; }, set mute(m) { mute = m; apply(); },
     get state() { return ctx ? ctx.state : 'aus'; },

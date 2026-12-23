@@ -4,7 +4,7 @@
  *
  * Zu viert: Plätze 0-3 im Uhrzeigersinn, Teams: Plätze 0+2 gegen 1+3.
  * Zu zweit: Plätze 0 und 1, jeder ist sein eigenes Team. Sonst gelten dieselben Regeln.
- * Farben: E Eichel, G Laub, H Herz, S Schellen
+ * Farben: E Eichel, G Laub, H Herz, S Schell
  * Werte:  7 8 9 X(10) U O K A(Sau)
  */
 const crypto = require('crypto');
@@ -86,6 +86,16 @@ class Game {
     this.timer = null; // { ms }: Der Server ruft nach Ablauf tick() auf
     this.dealer = opts.dealer ?? this.randomInt(this.n);
     this.startRound();
+  }
+
+  /** Zum Speichern und Wiederherstellen nach einem Neustart des Servers. */
+  toJSON() {
+    const { randomInt, events, ready, ...rest } = this;
+    return { ...rest, ready: [...ready] };
+  }
+
+  static fromJSON(d) {
+    return Object.assign(Object.create(Game.prototype), d, { randomInt: crypto.randomInt, events: [], ready: new Set(d.ready) });
   }
 
   emit(t, data = {}) { this.events.push({ t, ...data }); }
@@ -419,6 +429,15 @@ class Game {
     }
   }
 
+  /**
+   * Zu viert sehen die zwei, die nichts ansagen, ihr Blatt erst, wenn Schlag und Trumpf feststehen.
+   * Ausnahme: Kritische, die sie beim Abheben selbst genommen haben, kennen sie schon. Sie liegen vorne in der Hand.
+   */
+  visibleHand(seat) {
+    const h = this.hands[seat];
+    return this.announcing && !this.isAnsager(seat) ? h.slice(0, this.taken[seat]) : h.slice();
+  }
+
   /* ---------- Sicht eines Spielers: enthält niemals fremde Karten ---------- */
 
   view(seat) {
@@ -426,7 +445,8 @@ class Game {
     return {
       n: this.n, phase: this.phase, roundNo: this.roundNo, seat,
       dealer: this.dealer, abheber: this.abheber, vorhand: this.vorhand, turn: this.turn,
-      hand: this.hands[seat].slice(),
+      hand: this.visibleHand(seat),
+      hidden: this.hands[seat].length - this.visibleHand(seat).length,
       counts: this.hands.map((h) => h.length),
       taken: this.taken.slice(),
       deckCount: this.deck.length, lifted: this.lifted,

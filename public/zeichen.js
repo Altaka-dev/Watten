@@ -6,6 +6,8 @@
  *   geste: 'kuss'        Kussmund
  *          'augeRechts'  rechtes Auge der Figur zwinkert (auf dem Bildschirm links)
  *          'augeLinks'   linkes Auge der Figur zwinkert (auf dem Bildschirm rechts)
+ *          'hoch'        beide Augen nach oben, die Figur legt sich zurück
+ * WEITERE_ZEICHEN: Zeichen, die nicht für eine bestimmte Karte stehen.
  */
 (function (root) {
   const ZEICHEN = {
@@ -13,6 +15,14 @@
       max: { name: 'Max', karte: 'HK', geste: 'kuss' },
       bell: { name: 'Bell', karte: 'S7', geste: 'augeRechts' },
       spitz: { name: 'Spitz', karte: 'E7', geste: 'augeLinks' },
+    },
+    WEITERE_ZEICHEN: {
+      nix: { name: 'Nix', geste: 'hoch' }, // Ich habe gar nichts
+    },
+    // Bieten die Gegner, kann man den Partner fragen, wie gut er aufgestellt ist.
+    FRAGE: {
+      antworten: ['Gut', 'Geht so', 'Schlecht'],
+      alleSehenEs: false, // true: Frage und Antwort sieht der ganze Tisch
     },
     DAUER: 1000,          // ein einzelnes Zeichen (ein Zucken, ein Zwinkern)
     PAUSE: 2500,          // Pause danach
@@ -22,7 +32,7 @@
 
     /*
      * AVATARE: alle.webp zeigt die 18 Profilbilder (6 x 3, in dieser Reihenfolge). <id>.webp ist der Bogen fürs Spiel
-     * mit 4 x 2 gleich großen Feldern: Tischbild, Schulter rechts, Schulter links, Rahmen / Lid rechts, Lid links, Mund, Kuss.
+     * mit 4 x 3 gleich großen Feldern: Tischbild, Schulter rechts, Schulter links, Rahmen / Lid rechts, Lid links, Mund, Kuss / Blick nach oben.
      * kuss: Mitte des Mundes in Prozent.
      */
     AVATARE: [

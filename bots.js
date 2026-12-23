@@ -91,9 +91,11 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
   const margin = () => {
     const own = handWorth(v.hand, v.trumpf, v.schlag, n);
     const left = v.hand.length || 1;
+    let left0 = 0.2;
     if (n !== 4) return own + v.tricksWon[team] - 3;
+    if (intel[(me + 2) % 4]?.nix) left0 = 0.04; // Partner schaut nach oben: Er hat nichts
     const pal = signWorth(intel[(me + 2) % 4]), foes = signWorth(intel[(me + 1) % 4]) + signWorth(intel[(me + 3) % 4]);
-    return own + Math.max(left * 0.2, pal + left * 0.08) - foes * 0.45 + v.tricksWon[team] - 3;
+    return own + Math.max(left * left0, pal + left * 0.08) - foes * 0.45 + v.tricksWon[team] - 3;
   };
 
   switch (v.phase) {
@@ -142,4 +144,10 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
   }
 }
 
-module.exports = { decide, NAMES };
+/** Antwort auf „Wie gut bist du aufgestellt?“: 0 gut, 1 geht so, 2 schlecht. */
+function rate(v) {
+  const own = handWorth(v.hand, v.trumpf, v.schlag, v.n), need = Math.max(1, 3 - v.tricksWon[teamOf(v.seat)]);
+  return own >= need * 0.72 ? 0 : own >= need * 0.38 ? 1 : 2;
+}
+
+module.exports = { decide, rate, NAMES };

@@ -9,7 +9,7 @@ const Z = require('../public/zeichen');
 const PORT = 3999, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watten-'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const boot = async () => {
-  const p = spawn('node', ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, BOT_TAKEOVER_MS: '800', DATA_DIR: dir, RENDER: '' } });
+  const p = spawn('node', ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, BOT_TAKEOVER_MS: '800', DATA_DIR: dir, RENDER: '', DATABASE_URL: '' } });
   await new Promise((r) => p.stdout.once('data', r));
   return p;
 };
@@ -52,9 +52,10 @@ test('Server: Deuten, Emotes, Bot-Vertretung, Wiederkommen, Statistik', { timeou
     }
     // Jede Figur nur einmal am Tisch
     assert.equal(new Set(cs[0].s.players.map((p) => p.avatar)).size, 4);
-    cs[0].send({ type: 'avatar', id: 'drache' }); await wait(80);
-    cs[1].send({ type: 'avatar', id: 'drache' }); cs[2].send({ type: 'avatar', id: '../x' }); await wait(80);
-    assert.deepEqual(cs[3].s.players.map((p) => p.avatar === 'drache'), [true, false, false, false]);
+    const frei = Z.AVATARE.find((a) => !cs[0].s.players.some((p) => p.avatar === a.id)).id;
+    cs[0].send({ type: 'avatar', id: frei }); await wait(80);
+    cs[1].send({ type: 'avatar', id: frei }); cs[2].send({ type: 'avatar', id: '../x' }); await wait(80);
+    assert.deepEqual(cs[3].s.players.map((p) => p.avatar === frei), [true, false, false, false]);
     assert.ok(cs[1].of('error').length && Z.AVATARE.some((a) => a.id === cs[2].s.players[2].avatar));
     cs[0].send({ type: 'start' });
     await cs[0].until((c) => c.s.game);
@@ -74,6 +75,21 @@ test('Server: Deuten, Emotes, Bot-Vertretung, Wiederkommen, Statistik', { timeou
     await wait(3 * Z.DAUER + Z.PAUSE);
     cs[0].send({ type: 'sign', krit: 'max' }); await wait(100);
     assert.equal(cs[1].of('sign').at(-1).krit, 'max');
+
+    cs[3].send({ type: 'sign', krit: 'nix' }); await wait(100);
+    assert.equal(cs[0].of('sign').at(-1).krit, 'nix');
+
+    // Partner fragen: nur bei offenem Gebot der Gegner, Antwort sehen nur die zwei Partner
+    cs[0].send({ type: 'ask' }); await wait(60); assert.equal(cs[0].s.ask, null);
+    cs[1].send({ type: 'act', action: { type: 'raise' } }); await cs[0].until((c) => c.s.game.bid);
+    cs[1].send({ type: 'ask' }); await wait(60); assert.equal(cs[1].s.ask, null, 'Bieter darf nicht fragen');
+    cs[0].send({ type: 'ask' }); await cs[2].until((c) => c.s.ask);
+    cs[1].send({ type: 'answerAsk', n: 0 }); cs[2].send({ type: 'answerAsk', n: 7 }); await wait(80);
+    assert.equal(cs[0].s.ask.answer, null);
+    cs[2].send({ type: 'answerAsk', n: 2 }); await cs[0].until((c) => c.s.ask.answer === 2);
+    assert.equal(cs[1].s.ask, null); assert.equal(cs[3].s.ask, null);
+    assert.ok(!cs[1].of('state').some((m) => m.ask));
+    cs[0].send({ type: 'act', action: { type: 'hold' } }); await cs[0].until((c) => !c.s.game.bid && !c.s.ask);
 
     cs[2].send({ type: 'emote', n: 3, text: 'böse' }); cs[2].send({ type: 'emote', n: 4 }); cs[2].send({ type: 'emote', n: 8 }); await wait(100);
     assert.equal(cs[0].of('emote').length, 1);

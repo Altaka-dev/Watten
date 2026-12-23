@@ -1,0 +1,77 @@
+# Watten online stellen (kostenlos, ohne IT-Kenntnisse)
+
+Du brauchst dafür zwei kostenlose Konten: GitHub (dort liegen die Dateien) und Render (dort läuft das Spiel).
+
+## 1. Dateien zu GitHub hochladen
+
+1. Entpacke die ZIP-Datei auf deinem PC.
+2. Leg auf https://github.com ein Konto an und melde dich an.
+3. Klick oben rechts auf **+**, dann **New repository**. Name: `watten`. Dann **Create repository**.
+4. Klick auf der neuen Seite auf **uploading an existing file**.
+5. Öffne den entpackten Ordner `watten`, markiere **alles darin** (auch die Ordner `public` und `test`) und zieh es ins Browserfenster. Wichtig: den Inhalt ziehen, nicht den Ordner `watten` selbst.
+6. Warte, bis alles hochgeladen ist, und klick auf **Commit changes**.
+
+Zur Kontrolle: `package.json`, `server.js` und der Ordner `public` stehen direkt auf der Startseite des Repositorys.
+
+## 2. Bei Render starten
+
+1. Leg auf https://render.com ein Konto an, am einfachsten mit deinem GitHub-Konto.
+2. Klick auf **New**, dann **Web Service**, und wähl dein Repository `watten` aus.
+3. Prüf diese Einstellungen:
+   - Language: **Node**
+   - Region: **Frankfurt**
+   - Build Command: `npm install`
+   - Start Command: `npm start`
+   - Instance Type: **Free**
+4. Klick auf **Deploy Web Service** und warte ein paar Minuten.
+5. Oben steht jetzt eure Adresse, zum Beispiel `https://watten-xyz.onrender.com`.
+
+## 3. Spielen
+
+Einer öffnet die Adresse, macht einen Tisch auf und schickt den Einladungslink an die andern. Am Tisch stellt er ein, ob ihr zu zweit oder zu viert spielt und auf wie viele Bummerl. Freie Plätze lassen sich mit Bots füllen.
+
+## Gut zu wissen
+
+- Nach 15 Minuten ohne Spieler schläft der kostenlose Server ein. Der nächste Aufruf dauert dann etwa eine Minute.
+- Startet der Server neu, sind laufende Partien und Statistik weg, außer du richtest die Datenbank ein (siehe unten).
+- Träumt jemand, wird er nach 30 Sekunden angestupst. Die andern können dann einen Bot für ihn einwechseln, bis er wieder selbst spielt.
+- Verbindung weg oder Seite neu geladen: Ihr kommt automatisch an euren Platz zurück. Nach 20 Sekunden spielt so lange ein Bot für euch. Auf einem neuen Gerät gibst du Code und denselben Namen ein, dann muss dein Partner bestätigen. Zu zweit oder mit einem Bot als Partner bestätigt ein anderer Mitspieler.
+
+## Neue Version einspielen
+
+1. Entpacke die neue ZIP-Datei.
+2. Öffne dein Repository `watten` auf GitHub, klick auf **Add file**, dann **Upload files**.
+3. Zieh wieder den gesamten Inhalt des Ordners `watten` ins Fenster. Gleichnamige Dateien werden ersetzt. Alte Dateien, die es nicht mehr gibt, stören nicht.
+4. Klick auf **Commit changes**. Render startet die neue Version nach ein paar Minuten von selbst. Falls nicht: bei Render **Manual Deploy** wählen.
+
+Dabei startet der Server neu. Ohne Datenbank also nicht mitten in einer Partie machen.
+
+## Auf dem eigenen PC ausprobieren
+
+Node.js von https://nodejs.org installieren, im Ordner `watten` ein Terminal öffnen, dann `npm install` und `npm start`. Das Spiel läuft unter http://localhost:3000. Vier Fenster oder Tabs reichen zum Testen.
+
+## Figuren, Zeichen und Emotes ändern
+
+- **Zeichen für Max, Bell und Spitz, Pausen, Emote-Texte:** alles in `public/zeichen.js`.
+- **Avatare:** Bilder in `public/avatare/`, Namen und Liste in `public/zeichen.js` unter `AVATARE`. Der Aufbau der Bilder ist dort beschrieben.
+- **Kartenbilder, Tisch und Tafel:** `public/img/`. Gleicher Dateiname, dann wird das Bild ersetzt. Zähl danach in `public/cards.js` das `V` hoch, damit alle sofort die neuen Karten sehen.
+
+## Partien und Statistik dauerhaft speichern (Neon, kostenlos)
+
+Ohne Datenbank gehen beim kostenlosen Render-Server laufende Partien und die Statistik bei jedem Neustart verloren. Mit einer kostenlosen Datenbank bei Neon bleibt alles erhalten. Das richtest du einmal ein:
+
+1. Leg auf https://neon.com ein kostenloses Konto an.
+2. Leg ein Projekt an. Name: `watten`, Region: **AWS Europe (Frankfurt)**.
+3. Klick im Projekt auf **Connect** und kopier die Verbindungsadresse. Sie beginnt mit `postgresql://`. Das Passwort muss dabei sichtbar mitkopiert sein, nicht als Sternchen.
+4. Öffne bei Render deinen Dienst `watten` und klick links auf **Environment**.
+5. Füg eine Variable hinzu. Key: `DATABASE_URL`, Value: die kopierte Adresse. Speicher mit **Save and deploy**.
+
+Zur Kontrolle: Im Spiel steht unter **Menü, Statistik** jetzt „Wird dauerhaft gespeichert.“
+
+In der Adresse steckt das Passwort deiner Datenbank. Trag sie nur bei Render ein, nicht bei GitHub, und schick sie niemandem.
+
+Eine unterbrochene Partie lässt sich 14 Tage lang fortsetzen. Auf deinem eigenen PC brauchst du keine Datenbank, dort liegt alles im Ordner `data`.
+
+## Regeln ändern
+
+Punkte, Rundenwerte, die Gestrichen-Grenze und die Bummerl-Voreinstellung stehen oben in `engine.js` unter `RULES`. Wie die Bots spielen, steht in `bots.js`. `npm test` prüft danach das Regelwerk.

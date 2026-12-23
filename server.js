@@ -7,14 +7,15 @@ const { WebSocketServer } = require('ws');
 const { Game, RuleError, RULES } = require('./engine');
 const Bots = require('./bots');
 const Z = require('./public/zeichen');
-const Stats = require('./stats');
+const Store = require('./store');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // ohne I und O
 const LOBBY_GRACE = 60_000;       // so lange bleibt ein Platz in der Lobby reserviert
 const BOT_TAKEOVER = Number(process.env.BOT_TAKEOVER_MS) || 20_000; // danach spielt ein Bot für den, der weg ist
-const ROOM_TTL = 2 * 3600_000;    // leere Räume nach 2 Stunden löschen
+const IDLE = Number(process.env.IDLE_MS) || 30_000;                 // so lange darf jemand überlegen, bis er angestupst wird
+const ROOM_TTL = 2 * 3600_000;    // leere Räume nach 2 Stunden aus dem Arbeitsspeicher nehmen
 
 /* ---------- Dateien ausliefern ---------- */
 
@@ -46,6 +47,7 @@ const server = http.createServer((req, res) => {
 
 const rooms = new Map();
 class UserError extends Error {}
+class StoreError extends UserError {}
 
 /** Spielt hier gerade ein Bot? Entweder ein echter oder die Vertretung für jemanden ohne Verbindung. */
 const isBot = (s) => !!s && (s.bot || s.standin);
@@ -58,21 +60,44 @@ const cleanName = (n) => {
 const newToken = () => crypto.randomBytes(24).toString('base64url');
 
 class Room {
-  constructor() {
-    do {
+  constructor(code) {
+    this.code = code;
+    while (!this.code || rooms.has(this.code)) {
       this.code = Array.from({ length: 5 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
-    } while (rooms.has(this.code));
+    }
     this.seats = [null, null, null, null]; // { name, token, ws, dropTimer } oder { name, bot, memo }
     this.host = null;                      // Token des Gastgebers
     this.game = null;
     this.timer = null;
     this.timerFor = null;
     this.botTimer = null;
+    this.idle = [];                        // Plätze, auf die der Tisch schon lange wartet
+    this.idleTimer = null;
     this.bummerl = RULES.bummerl;          // 0: endlos
     this.votes = new Set();                // Plätze, die einer Revanche zugestimmt haben
+    this.ask = null;                       // Frage an den Partner beim Bieten: { from, to, answer, bid }
     this.claims = new Map();               // Wiederbeitritt von einem neuen Gerät
     this.emptySince = Date.now();
     rooms.set(this.code, this);
+  }
+
+  /* ---------- Speichern und nach einem Neustart weiterspielen ---------- */
+
+  toJSON() {
+    return {
+      code: this.code, host: this.host, bummerl: this.bummerl, votes: [...this.votes], game: this.game && this.game.toJSON(),
+      seats: this.seats.map((s) => s && { name: s.name, token: s.token, bot: s.bot, avatar: s.avatar, memo: s.memo, intel: s.intel }),
+    };
+  }
+
+  static restore(d) {
+    const r = new Room(d.code);
+    Object.assign(r, { host: d.host, bummerl: d.bummerl, votes: new Set(d.votes), game: Game.fromJSON(d.game) });
+    r.seats = d.seats.map((s) => ({ ...s, ws: null, dropTimer: null }));
+    // Alle sind erst einmal weg. Sie bekommen etwas mehr Zeit zum Wiederkommen, bevor Bots einspringen.
+    for (const s of r.seats) if (!s.bot) r.startAway(s, BOT_TAKEOVER * 3);
+    r.runTimer();
+    return r;
   }
 
   seatOf(ws) { return this.seats.findIndex((s) => s && s.ws === ws); }
@@ -92,28 +117,85 @@ class Room {
     p.standin = false;
     ws.room = this;
     send(ws, { type: 'joined', code: this.code, token: p.token });
-    if (wasAway) this.notice('back', p.name, ws);
+    if (wasAway) { this.notice('back', p.name, ws); this.watch(); }
   }
 
   sendAll(msg, except) { for (const s of this.seats) if (s && s.ws && s.ws !== except) send(s.ws, msg); }
   notice(kind, name, except) { this.sendAll({ type: 'notice', kind, name }, except); }
 
   /** Mitten im Spiel ohne Verbindung: Nach 20 Sekunden übernimmt ein Bot, bis der Spieler zurück ist. */
-  startAway(p) {
+  startAway(p, ms = BOT_TAKEOVER) {
     this.notice('away', p.name);
     clearTimeout(p.awayTimer);
     p.awayTimer = setTimeout(() => {
       if (!this.game || p.ws || !this.seats.includes(p)) return;
-      p.standin = true;
-      p.memo = p.memo || {};
-      if (this.host === p.token) {
-        const next = this.seats.find((s) => s && s.ws);
-        if (next) this.host = next.token;
-      }
-      this.notice('bot', p.name);
+      this.sitIn(p);
       if (!this.checkVotes()) { this.broadcast(); this.scheduleBots(); }
-    }, BOT_TAKEOVER);
+    }, ms);
     p.awayTimer.unref?.();
+  }
+
+  /** Ein Bot vertritt den Spieler, bis er zurück ist. */
+  sitIn(p) {
+    p.standin = true;
+    p.memo = p.memo || {};
+    if (this.host === p.token) {
+      const next = this.seats.find((s) => s && s.ws && !s.standin);
+      if (next) this.host = next.token;
+    }
+    this.notice('bot', p.name);
+  }
+
+  /* ---------- Verbunden, aber verträumt ---------- */
+
+  /** Menschen, auf deren Entscheidung das Spiel gerade wartet. */
+  waitingFor() {
+    const g = this.game;
+    if (!g || g.timer) return [];
+    const teamSeats = (t) => this.seats.map((_, i) => i).filter((i) => i % 2 === t);
+    let w = [];
+    if (g.phase === 'cut' || g.phase === 'peek') w = [g.turn];
+    else if (g.phase === 'schlag' || g.phase === 'trumpf') w = [g.offer ? g.offer.to : g.turn];
+    else if (g.phase === 'gestrichen') w = teamSeats(g.deciding[0]);
+    else if (g.phase === 'play') w = g.bid ? teamSeats(1 - g.bid.team) : [g.turn];
+    return w.filter((i) => this.seats[i].ws && !isBot(this.seats[i]));
+  }
+
+  /** Stellt die Uhr neu. Nach 30 Sekunden ohne Zug: anstupsen, und die andern dürfen einen Bot einwechseln. */
+  watch() {
+    clearTimeout(this.idleTimer);
+    this.idle = [];
+    if (!this.waitingFor().length) return;
+    const g = this.game;
+    const stups = () => {
+      if (this.game !== g) return;
+      this.idle = this.waitingFor();
+      for (const i of this.idle) send(this.seats[i].ws, { type: 'nudge' });
+      this.broadcast();
+      if (this.idle.length) { this.idleTimer = setTimeout(stups, IDLE); this.idleTimer.unref?.(); }
+    };
+    this.idleTimer = setTimeout(stups, IDLE + Math.max(0, (this.busyUntil || 0) - Date.now()));
+    this.idleTimer.unref?.();
+  }
+
+  /** Ein Mitspieler lässt für die Träumer Bots übernehmen. */
+  takeOver(ws) {
+    const seat = this.seatOf(ws), idle = this.waitingFor().filter((i) => this.idle.includes(i));
+    if (seat < 0 || !idle.length || idle.includes(seat)) return;
+    for (const i of idle) this.sitIn(this.seats[i]);
+    this.watch();
+    this.broadcast();
+    this.scheduleBots();
+  }
+
+  /** Der Vertretene spielt selbst weiter. */
+  comeBack(ws) {
+    const p = this.seats[this.seatOf(ws)];
+    if (!p || !p.standin) return;
+    p.standin = false;
+    this.notice('back', p.name, ws);
+    this.watch();
+    this.broadcast();
   }
 
   /** Jede Figur gibt es am Tisch nur einmal. Menschen gehen vor: Hat ein Bot die Wunschfigur, bekommt er eine andere. */
@@ -333,6 +415,9 @@ class Room {
     clearTimeout(this.timer);
     this.timerFor = null;
     clearTimeout(this.botTimer);
+    clearTimeout(this.idleTimer);
+    this.idle = [];
+    Store.dropRoom(this.code);
     this.game = null;
     this.votes.clear();
     for (const [i, p] of this.seats.entries()) {
@@ -351,11 +436,18 @@ class Room {
 
   afterAction() {
     const events = this.game.takeEvents();
+    this.idle = [];
+    if (this.ask && this.game.bid !== this.ask.bid) this.ask = null;
     this.count(events);
     this.updateIntel(events);
     this.broadcast(events);
     this.scheduleBots(events);
     this.planBotSigns(events);
+    this.watch();
+    this.runTimer();
+  }
+
+  runTimer() {
     if (this.game.timer === this.timerFor) return; // Uhr läuft unverändert weiter
     clearTimeout(this.timer);
     this.timerFor = this.game.timer;
@@ -372,8 +464,8 @@ class Room {
 
   count(events) {
     for (const e of events) {
-      if (e.t === 'trick' && !this.seats[e.seat].bot) Stats.trick(this.seats[e.seat].name);
-      if (e.t === 'partie') this.seats.forEach((s, i) => { if (!s.bot) Stats.game(s.name, i % 2 === e.team); });
+      if (e.t === 'trick' && !this.seats[e.seat].bot) Store.trick(this.seats[e.seat].name);
+      if (e.t === 'partie') this.seats.forEach((s, i) => { if (!s.bot) Store.game(s.name, i % 2 === e.team); });
     }
   }
 
@@ -382,12 +474,12 @@ class Room {
   sign(seat, m) {
     const g = this.game, s = this.seats[seat];
     if (!g || !s || this.size !== 4 || Date.now() < (s.signUntil || 0)) return false;
-    const krit = typeof m.krit === 'string' && Object.hasOwn(Z.KRITISCHE_ZEICHEN, m.krit) ? m.krit : null;
+    const krit = typeof m.krit === 'string' && (Object.hasOwn(Z.KRITISCHE_ZEICHEN, m.krit) || Object.hasOwn(Z.WEITERE_ZEICHEN, m.krit)) ? m.krit : null;
     const right = !krit && m.right === true;
     const left = !krit && Number.isInteger(m.left) ? Math.max(0, Math.min(Z.MAX_LINKS, m.left)) : 0;
     const count = krit ? 1 : left + (right ? 1 : 0);
     if (!count) return false;
-    if (krit ? !g.hands[seat].length || ['roundEnd', 'gameEnd', 'gameOver'].includes(g.phase)
+    if (krit ? !g.visibleHand(seat).length || ['roundEnd', 'gameEnd', 'gameOver'].includes(g.phase)
       : !['gestrichen', 'play', 'trickEnd'].includes(g.phase)) return false;
     s.signUntil = Date.now() + count * Z.DAUER + Z.PAUSE;
     this.sendAll({ type: 'sign', seat, right, left, krit });
@@ -396,7 +488,9 @@ class Room {
       if (i === seat || !isBot(b)) return;
       if (i % 2 !== seat % 2 && Math.random() >= Z.GEGNER_MERKEN) return;
       const k = ((b.intel ??= {})[seat] ??= { haubi: false, schlaege: 0, krit: [] });
-      if (krit) { if (!k.krit.includes(krit)) k.krit.push(krit); } else { if (right) k.haubi = true; if (left) k.schlaege = left; }
+      k.nix = krit === 'nix';
+      if (k.nix) { k.haubi = false; k.schlaege = 0; k.krit = []; }
+      else if (krit) { if (!k.krit.includes(krit)) k.krit.push(krit); } else { if (right) k.haubi = true; if (left) k.schlaege = left; }
     });
     return true;
   }
@@ -419,12 +513,15 @@ class Room {
 
   /** Bots deuten ihrem Partner nach dem Austeilen die Kritischen und nach der Ansage Haubi und Schläge. */
   planBotSigns(events) {
-    if (this.size !== 4 || !this.game) return;
+    const g = this.game;
+    if (this.size !== 4 || !g) return;
     for (const [i, s] of this.seats.entries()) {
       if (!isBot(s)) continue;
       for (const e of events) {
         const fresh = e.t === 'deal' || (e.t === 'schoenere' && e.packets.some((p) => p.seat === i));
-        if (fresh) s.signs = Object.keys(Z.KRITISCHE_ZEICHEN).filter(() => Math.random() < 0.8);
+        if (e.t === 'deal' && !g.isAnsager(i)) continue; // sieht sein Blatt noch nicht
+        const now = e.t === 'trumpf' && !g.isAnsager(i);
+        if (fresh || now) s.signs = Object.keys(Z.KRITISCHE_ZEICHEN).filter(() => Math.random() < 0.8);
         if (e.t === 'trumpf' && Math.random() < 0.85) (s.signs ??= []).push('schultern');
         if (fresh || e.t === 'trumpf') this.nextBotSign(i, this.busyUntil - Date.now() + 700 + crypto.randomInt(1800));
       }
@@ -443,11 +540,41 @@ class Room {
       if (krit) { if (hand.includes(krit.karte)) this.sign(seat, { krit: next }); }
       else {
         const free = hand.filter((c) => !Object.values(Z.KRITISCHE_ZEICHEN).some((k) => k.karte === c) && c[1] === g.schlag);
-        this.sign(seat, { right: free.includes(g.trumpf + g.schlag), left: free.filter((c) => c[0] !== g.trumpf).length });
+        const weak = !free.length && !hand.some((c) => Object.values(Z.KRITISCHE_ZEICHEN).some((k) => k.karte === c)) && hand.filter((c) => c[0] === g.trumpf).length <= 1;
+        if (weak) this.sign(seat, { krit: 'nix' });
+        else this.sign(seat, { right: free.includes(g.trumpf + g.schlag), left: free.filter((c) => c[0] !== g.trumpf).length });
       }
       if (s.signs.length) this.nextBotSign(seat, Math.max(0, (s.signUntil || 0) - Date.now()) + 300 + crypto.randomInt(900));
     }, Math.max(0, wait));
     s.signTimer.unref?.();
+  }
+
+  /* ---------- Partner fragen: nur wenn die Gegner bieten, einmal pro Gebot ---------- */
+
+  askPartner(seat) {
+    const g = this.game;
+    if (!g || this.size !== 4 || seat < 0 || g.phase !== 'play' || !g.bid || g.bid.team === seat % 2 || this.ask) return;
+    const to = (seat + 2) % 4, ask = this.ask = { from: seat, to, answer: null, bid: g.bid };
+    this.watch();
+    this.broadcast();
+    if (isBot(this.seats[to])) {
+      setTimeout(() => { if (this.ask === ask) this.answerAsk(to, Bots.rate(g.view(to))); }, 900 + crypto.randomInt(900)).unref?.();
+    }
+  }
+
+  answerAsk(seat, n) {
+    if (!this.ask || this.ask.to !== seat || this.ask.answer !== null) return;
+    if (!Number.isInteger(n) || n < 0 || n >= Z.FRAGE.antworten.length) return;
+    this.ask.answer = n;
+    this.watch();
+    this.broadcast();
+  }
+
+  /** Frage und Antwort bekommen nur die zwei Partner, außer FRAGE.alleSehenEs ist an. */
+  askFor(seat) {
+    const a = this.ask;
+    if (!a || (!Z.FRAGE.alleSehenEs && seat !== a.from && seat !== a.to)) return null;
+    return { from: a.from, to: a.to, answer: a.answer };
   }
 
   emote(seat, n) {
@@ -476,7 +603,7 @@ class Room {
     for (const [i, s] of this.seats.entries()) {
       if (!isBot(s)) continue;
       const partner = this.size === 4 ? this.seats[(i + 2) % 4] : null;
-      const action = Bots.decide(g.view(i), { partnerHuman: !!(partner && partner.ws), memo: (s.memo ??= {}), intel: s.intel });
+      const action = Bots.decide(g.view(i), { partnerHuman: !!(partner && partner.ws && !isBot(partner)), memo: (s.memo ??= {}), intel: s.intel });
       if (!action) continue;
       try { g.act(i, action); } catch (e) { console.error('Bot', action, e.message); continue; }
       return this.afterAction();
@@ -484,6 +611,7 @@ class Room {
   }
 
   broadcast(events = []) {
+    if (this.game) Store.saveRoom(this);
     this.seats.forEach((p, i) => {
       if (!p || !p.ws) return;
       send(p.ws, {
@@ -491,6 +619,8 @@ class Room {
         players: this.seats.map((s) => s && { name: s.name, online: !!s.bot || !!s.ws, avatar: s.avatar, bot: !!s.bot, standin: !!s.standin, host: !s.bot && s.token === this.host }),
         claims: [...this.claims].filter(([, c]) => this.mayConfirm(i, c.seat)).map(([id, c]) => ({ id, name: c.name })),
         votes: [...this.votes],
+        ask: this.askFor(i),
+        idle: this.idle.filter((k) => this.seats[k].ws && !this.seats[k].standin),
         game: this.game ? this.game.view(i) : null,
         events,
       });
@@ -500,6 +630,7 @@ class Room {
   destroy() {
     clearTimeout(this.timer);
     clearTimeout(this.botTimer);
+    clearTimeout(this.idleTimer);
     this.seats.forEach((s) => { if (s) for (const t of [s.dropTimer, s.awayTimer, s.signTimer]) clearTimeout(t); });
     rooms.delete(this.code);
   }
@@ -509,8 +640,20 @@ class Room {
 
 function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
-function findRoom(ws, code) {
-  const room = rooms.get(String(code ?? '').trim().toUpperCase());
+/** Raum im Arbeitsspeicher oder, nach einem Neustart, eine gespeicherte Partie. */
+const loading = new Map();
+async function findRoom(ws, input) {
+  const code = String(input ?? '').trim().toUpperCase();
+  let room = rooms.get(code);
+  if (!room && /^[A-Z]{5}$/.test(code)) {
+    if (!loading.has(code)) {
+      loading.set(code, Store.loadRoom(code).then((d) => rooms.get(code) || (d && d.game ? Room.restore(d) : null)).finally(() => loading.delete(code)));
+    }
+    try { room = await loading.get(code); } catch (e) {
+      console.error('Partie nicht ladbar:', e.message);
+      throw new StoreError('Der Spielstand ist gerade nicht erreichbar. Probier es in ein paar Sekunden noch einmal.');
+    }
+  }
   if (!room) {
     ws.misses = (ws.misses || 0) + 1;
     if (ws.misses > 15) ws.close();
@@ -527,7 +670,10 @@ function dropClaim(ws) {
   room.broadcast();
 }
 
-function handle(ws, m) {
+/** Wer selbst etwas tut, braucht keine Vertretung mehr. */
+const ACTIVE = ['act', 'rematch', 'sign', 'emote', 'ask', 'answerAsk', 'back'];
+
+async function handle(ws, m) {
   const fresh = ['create', 'join', 'resume'].includes(m.type);
   if (fresh) { dropClaim(ws); if (ws.room) ws.room.leave(ws); }
   const room = ws.room;
@@ -538,19 +684,23 @@ function handle(ws, m) {
       if (rooms.size >= 500) throw new UserError('Gerade sind zu viele Räume offen. Versuch es später noch einmal.');
       return new Room().addPlayer(ws, name, m.avatar);
     }
-    case 'join': { const name = cleanName(m.name); return findRoom(ws, m.code).join(ws, name, m.avatar); }
-    case 'resume': return findRoom(ws, m.code).resume(ws, String(m.token));
+    case 'join': { const name = cleanName(m.name); const r = await findRoom(ws, m.code); return ws.readyState === 1 ? r.join(ws, name, m.avatar) : undefined; }
+    case 'resume': { const r = await findRoom(ws, m.code); return ws.readyState === 1 ? r.resume(ws, String(m.token)) : undefined; }
     case 'cancelClaim': return dropClaim(ws);
   }
   if (!room) return;
+  if (ACTIVE.includes(m.type)) room.comeBack(ws);
   switch (m.type) {
     case 'seat': return room.moveTo(ws, m.seat);
     case 'start': return room.start(ws);
     case 'act': return room.act(ws, m.action);
     case 'rematch': return room.rematch(ws);
     case 'sign': return void room.sign(room.seatOf(ws), m);
+    case 'ask': return room.askPartner(room.seatOf(ws));
+    case 'answerAsk': return room.answerAsk(room.seatOf(ws), m.n);
+    case 'takeOver': return room.takeOver(ws);
     case 'emote': return room.emote(room.seatOf(ws), m.n);
-    case 'stats': return send(ws, { type: 'stats', durable: Stats.durable, list: room.seats.filter((s) => s && !s.bot).map((s) => Stats.get(s.name)) });
+    case 'stats': { const list = await Store.stats(room.seats.filter((s) => s && !s.bot).map((s) => s.name)); return send(ws, { type: 'stats', durable: Store.durable, list }); }
     case 'toLobby': return room.toLobby(ws);
     case 'avatar': return room.setAvatar(ws, m.id);
     case 'addBot': return room.addBot(ws);
@@ -562,19 +712,21 @@ function handle(ws, m) {
   }
 }
 
+let closing = false;
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 wss.on('connection', (ws) => {
   ws.alive = true;
   ws.budget = 40;
   ws.on('pong', () => { ws.alive = true; });
   ws.on('error', () => {});
-  ws.on('message', (raw) => {
+  ws.on('message', async (raw) => {
     ws.alive = true;
-    if (ws.budget-- <= 0) return;
+    if (ws.budget-- <= 0 || closing) return;
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
-    try { handle(ws, m); } catch (e) {
+    try { await handle(ws, m); } catch (e) {
+      if (e instanceof StoreError && m.type === 'resume') return ws.close(); // Browser versucht es gleich wieder
       if (e instanceof RuleError || e instanceof UserError) {
         send(ws, { type: 'error', message: e.message, home: m.type === 'resume' || m.type === 'join' || m.type === 'create' });
       } else console.error(e);
@@ -597,6 +749,13 @@ setInterval(() => {
   }
 }, 60_000).unref();
 
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { Stats.flush(); process.exit(0); });
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, async () => {
+    if (closing) return;
+    closing = true; // Erst alles sichern, dann beenden. Die Browser verbinden sich danach von selbst neu.
+    await Promise.race([Store.flush().catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
+    process.exit(0);
+  });
+}
 
 server.listen(PORT, () => console.log(`Watten läuft auf http://localhost:${PORT}`));
