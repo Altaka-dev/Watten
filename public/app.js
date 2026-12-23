@@ -1,0 +1,734 @@
+'use strict';
+/* Oberfläche. Alle Regeln und Karten verwaltet der Server; hier wird nur angezeigt. */
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const KRIT = { HK: 'Max', S7: 'Bell', E7: 'Spitz' };
+const RANKS = ['7', '8', '9', 'X', 'U', 'O', 'K', 'A'];
+const SUITS = ['E', 'G', 'H', 'S'];
+
+['E7', 'S7', 'HK', 'GO', 'EA'].forEach((c, i) => {
+  const d = el('div'); d.innerHTML = Cards.svg(c); d.style.transform = `rotate(${(i - 2) * 13}deg)`; $('fan').append(d);
+});
+
+/* ---------- Speicher ---------- */
+const store = {
+  get(area, k) { try { return JSON.parse(window[area].getItem(k)); } catch { return null; } },
+  set(area, k, v) { try { v == null ? window[area].removeItem(k) : window[area].setItem(k, JSON.stringify(v)); } catch { /* privat */ } },
+};
+let session = store.get('sessionStorage', 'watten');       // dieser Tab
+const saved = store.get('localStorage', 'watten');         // dieses Gerät
+function remember(s) { session = s; store.set('sessionStorage', 'watten', s); store.set('localStorage', 'watten', s); }
+
+/* ---------- Verbindung ---------- */
+let ws = null, state = null, retry = 0, wanted = false, lastPong = 0, retryTimer = null;
+const outbox = [];
+
+function connect(first) {
+  wanted = true;
+  clearTimeout(retryTimer);
+  if (first) outbox.push(first);
+  if (ws && ws.readyState <= 1) { flush(); return; }
+  const sock = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  sock.onopen = () => {
+    retry = 0; lastPong = Date.now();
+    $('offline').hidden = true;
+    if (session && !outbox.some((m) => ['create', 'join', 'resume'].includes(m.type))) outbox.unshift({ type: 'resume', code: session.code, token: session.token });
+    flush();
+  };
+  sock.onmessage = (e) => { lastPong = Date.now(); receive(JSON.parse(e.data)); };
+  sock.onclose = () => {
+    if (ws !== sock) return;
+    ws = null;
+    if (!wanted) return;
+    outbox.length = 0;
+    if (session) {
+      $('offline').hidden = false;
+      retryTimer = setTimeout(() => connect(), Math.min(8000, 500 * 2 ** retry++));
+    } else { wanted = false; homeMsg('Keine Verbindung zum Server. Probier es gleich noch einmal.'); show('home'); }
+  };
+}
+function flush() { if (ws && ws.readyState === 1) while (outbox.length) ws.send(JSON.stringify(outbox.shift())); }
+function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+const act = (action) => { lock(); send({ type: 'act', action }); };
+function lock() { document.querySelectorAll('#panel button,#hand button,#dlg-round button').forEach((b) => { b.disabled = true; }); }
+
+setInterval(() => {
+  if (!ws || ws.readyState !== 1) return;
+  if (Date.now() - lastPong > 45000) { ws.close(); return; }
+  send({ type: 'ping' });
+}, 15000);
+function wake() {
+  if (document.hidden || !wanted) return;
+  if (!ws) { retry = 0; connect(); } else send({ type: 'ping' });
+}
+document.addEventListener('visibilitychange', wake);
+window.addEventListener('online', wake);
+
+function receive(m) {
+  switch (m.type) {
+    case 'joined': closeDialogs(); remember({ code: m.code, token: m.token, name: $('in-name').value.trim() || (session || saved || {}).name }); queue.length = 0; state = null; break;
+    case 'state': queue.push(m); pump(); break;
+    case 'notice': notice(m); break;
+    case 'sign': { const d = state && state.game && seatDom[posOf(m.seat)]; if (d && d.fig) Figuren.sign(d.fig, m); break; }
+    case 'emote': showEmote(m); break;
+    case 'stats': showStats(m); break;
+    case 'claimWait': {
+      const d = $('dlg-claim'); d.replaceChildren(el('h2', '', 'Kurz warten'), el('p', '', `${m.partner} muss bestätigen, dass du es bist.`));
+      const b = el('button', 'btn', 'Abbrechen'); b.onclick = () => { send({ type: 'cancelClaim' }); d.close(); }; d.append(b);
+      d.dataset.mode = 'wait'; if (!d.open) d.showModal(); break;
+    }
+    case 'error':
+      if (m.home) { closeDialogs(); goHome(m.message); } else { toast(m.message, 2200); if (state) renderAll(); }
+      break;
+    case 'replaced': wanted = false; ws = null; session = null; store.set('sessionStorage', 'watten', null); goHome('Du spielst jetzt in einem anderen Fenster weiter.', true); break;
+  }
+}
+
+/* ---------- Bildschirme ---------- */
+function show(id) { document.body.classList.toggle('playing', id === 'game'); for (const s of ['home', 'lobby', 'game']) $(s).hidden = s !== id; }
+function homeMsg(t) { $('home-msg').textContent = t || ''; }
+function closeDialogs() { for (const d of ['dlg-round', 'dlg-claim', 'dlg-menu', 'dlg-stats', 'dlg-rules', 'dlg-avatar']) if ($(d).open) $(d).close(); }
+function goHome(msg, keepSaved) {
+  if (session && !keepSaved) store.set('localStorage', 'watten', null);
+  session = null; store.set('sessionStorage', 'watten', null);
+  state = null; queue.length = 0; $('btn-resume').hidden = true; $('offline').hidden = true;
+  document.title = 'Watten'; show('home'); homeMsg(msg);
+}
+
+const urlCode = (new URLSearchParams(location.search).get('tisch') || '').toUpperCase().slice(0, 5);
+$('in-code').value = urlCode;
+if (saved && saved.name) $('in-name').value = saved.name;
+if (urlCode) $('btn-join').classList.add('primary'), $('btn-create').classList.remove('primary');
+$('form-home').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('in-name').value.trim(), code = $('in-code').value.trim();
+  const how = e.submitter ? e.submitter.value : (code ? 'join' : 'create');
+  const join = how === 'join' || (document.activeElement === $('in-code') && code);
+  if (join && code.length !== 5) { homeMsg('Der Einladungscode hat fünf Buchstaben.'); return; }
+  homeMsg('Verbinde …'); session = null;
+  const avatar = store.get('localStorage', 'watten-figur');
+  connect(join ? { type: 'join', name, code, avatar } : { type: 'create', name, avatar });
+});
+$('btn-resume').onclick = () => { homeMsg('Verbinde …'); session = saved; connect({ type: 'resume', code: saved.code, token: saved.token }); };
+if (session) connect();
+else if (saved && saved.token && (!urlCode || urlCode === saved.code)) { $('btn-resume').hidden = false; $('btn-resume').textContent = `Am Tisch ${saved.code} weiterspielen`; }
+
+$('btn-copy').onclick = async () => {
+  const link = `${location.origin}/?tisch=${state.code}`;
+  try { await navigator.clipboard.writeText(link); $('btn-copy').textContent = 'Link kopiert'; }
+  catch { prompt('Einladungslink zum Kopieren:', link); }
+  setTimeout(() => { $('btn-copy').textContent = 'Einladungslink kopieren'; }, 2000);
+};
+$('btn-start').onclick = () => send({ type: 'start' });
+$('btn-lobby-leave').onclick = () => { send({ type: 'leave' }); goHome(); };
+$('btn-leave').onclick = () => {
+  if (!confirm('Tisch verlassen? Dein Platz bleibt frei, und du kannst später weiterspielen.')) return;
+  send({ type: 'leave' }); wanted = false; const s = ws; ws = null; s && s.close();
+  store.set('sessionStorage', 'watten', null); location.href = location.pathname;
+};
+$('btn-rules').onclick = () => { $('dlg-menu').close(); $('dlg-rules').showModal(); };
+$('dlg-round').addEventListener('cancel', (e) => e.preventDefault());
+$('dlg-claim').addEventListener('cancel', (e) => e.preventDefault());
+
+$('btn-bot').onclick = () => send({ type: 'addBot' });
+for (const x of $('mode').children) x.onclick = () => send({ type: 'size', n: +x.dataset.n });
+$('bm-minus').onclick = () => send({ type: 'bummerl', n: Math.max(1, state.bummerl - 1) });
+$('bm-plus').onclick = () => send({ type: 'bummerl', n: state.bummerl ? Math.min(state.maxBummerl, state.bummerl + 1) : 1 });
+$('bm-endless').onclick = () => send({ type: 'bummerl', n: state.bummerl ? 0 : 2 });
+
+/* ---------- Figur wählen ---------- */
+function openAvatars() { renderAvatars(); $('dlg-avatar').showModal(); }
+function renderAvatars() {
+  const mine = state.players[state.seat].avatar;
+  $('avatars').replaceChildren(...ZEICHEN.AVATARE.map((a) => {
+    const by = state.players.find((p, i) => p && i !== state.seat && !p.bot && p.avatar === a.id);
+    const b = el('button', `awahl${a.id === mine ? ' mein' : ''}`); b.append(Figuren.bild(a.id), el('span', '', by ? by.name : a.name));
+    b.disabled = !!by; b.setAttribute('aria-pressed', String(a.id === mine));
+    b.onclick = () => { store.set('localStorage', 'watten-figur', a.id); send({ type: 'avatar', id: a.id }); $('dlg-avatar').close(); };
+    return b;
+  }));
+}
+
+function renderLobby() {
+  const n0 = state.bummerl;
+  $('bm-label').textContent = n0 ? `Gespielt wird auf ${n0} Bummerl` : 'Endlos spielen';
+  $('bm-note').textContent = n0 === 0 ? 'Bummerl werden gezählt, Schluss ist, wann ihr wollt.' : n0 === 1 ? 'Eine Partie bis 15 entscheidet.' : `Wer zuerst ${n0} Partien bis 15 verliert, verliert das Spiel.`;
+  $('bm-ctl').hidden = !state.host;
+  $('bm-minus').disabled = n0 <= 1; $('bm-plus').disabled = n0 >= state.maxBummerl;
+  $('bm-endless').classList.toggle('primary', !n0); $('bm-endless').setAttribute('aria-pressed', String(!n0));
+  $('lobby-code').textContent = state.code;
+  const box = $('lobby-seats'); box.replaceChildren();
+  state.players.forEach((p, i) => {
+    const pos = posOf(i), w = el('div', `lseat l${pos} ${COLOR[i % 2]}${p ? '' : ' free'}`), b = el('button', 'sit');
+    b.append(p ? Figuren.bild(p.avatar) : el('span', 'leer'), el('span', '', p ? p.name : 'Freier Platz'));
+    if (p) b.append(el('small', '', !p.online ? 'getrennt' : i === state.seat ? 'das bist du' : p.host ? 'Gastgeber' : p.bot ? '' : pos === 2 && !two() ? 'dein Partner' : ''));
+    if (i === state.seat) { b.append(el('span', 'wahl', 'Figur wählen')); b.onclick = openAvatars; }
+    else b.onclick = () => send({ type: 'seat', seat: i });
+    w.append(b);
+    if (p && p.bot && state.host) { const r = el('button', 'rm', 'entfernen'); r.setAttribute('aria-label', `${p.name} entfernen`); r.onclick = () => send({ type: 'removeBot', seat: i }); w.append(r); }
+    box.append(w);
+  });
+  if ($('dlg-avatar').open) renderAvatars();
+  const n = state.players.filter((p) => p && p.online).length, size = state.size;
+  $('btn-bot').hidden = !state.host || state.players.every(Boolean);
+  $('lobby-hint').textContent = two() ? 'Eins gegen eins, mit denselben Regeln.' : 'Gegenüber spielt zusammen. Zum Tauschen Platz antippen.';
+  $('mode').hidden = !state.host;
+  for (const x of $('mode').children) { const on = +x.dataset.n === size; x.classList.toggle('primary', on); x.setAttribute('aria-pressed', String(on)); }
+  $('btn-start').hidden = !state.host; $('btn-start').disabled = n < size;
+  $('lobby-msg').textContent = n < size ? `${n} von ${size} Plätzen besetzt.` : state.host ? '' : 'Alle da. Der Gastgeber startet das Spiel.';
+}
+
+/* ---------- Warteschlange: erst animieren, dann anzeigen ---------- */
+const queue = [];
+let pumping = false;
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  while (queue.length) {
+    const m = queue.shift();
+    const prev = state;
+    const skip = document.hidden || !prev || !prev.game || queue.length > 4;
+    if (!skip || m.events.some((e) => e.t === 'shuffle')) {
+      for (const e of m.events) {
+        if (document.hidden || queue.length > 4) break;
+        try { await animate(e, m); } catch (err) { console.error(err); }
+      }
+    }
+    $('fx').replaceChildren();
+    if (!session) { queue.length = 0; break; }
+    state = m;
+    renderAll(m.events);
+    const was = prev && prev.game && prev.game.gestrichen, g = m.game;
+    if (was && g) for (const t of [0, 1]) if (g.gestrichen[t] && !was[t] && g.score[t] < g.rules.target) moment(`<div class="gross ${COLOR[t]}"><b>Gestrichen!</b><span>Team ${t ? 'Rot' : 'Blau'} hat ${g.score[t]} Punkte</span></div>`);
+  }
+  pumping = false;
+}
+
+/* ---------- Anzeige ---------- */
+// Bildschirmplatz: 0 unten (ich), 1 links, 2 oben, 3 rechts. Zu zweit sitzt der Gegner oben.
+const posOf = (seat, s = state) => (s.size === 2 ? (seat === s.seat ? 0 : 2) : (seat - s.seat + 4) % 4);
+const two = () => state.size === 2;
+const foe = () => nm((state.seat + 1) % state.size);                       // Name des Gegners im 2er-Spiel
+const them = () => (two() ? foe() : 'die andern');
+const theyGet = () => (two() ? `${foe()} bekommt` : 'Die andern bekommen');
+const nm = (seat, s = state) => (s.players[seat] ? s.players[seat].name : '?');
+const team = (seat) => seat % 2;
+const bummerl = (n) => `${n || 'kein'} Bummerl`;
+const COLOR = ['blau', 'rot']; // Team Blau: Plätze 0 und 2, Team Rot: 1 und 3
+const OFFER = { tausch: 'Schlagtausch', schoenere: 'Schönere' };
+
+function tagFor(card, g) {
+  if (KRIT[card]) return ['krit', KRIT[card]];
+  if (g.trumpf && g.schlag) {
+    if (card === g.trumpf + g.schlag) return ['haubi', 'Haubi'];
+    if (card[1] === g.schlag) return ['', 'Schlag'];
+    if (card[0] === g.trumpf) return ['', 'Trumpf'];
+  } else if (g.schlag && card[1] === g.schlag) return ['', 'Schlag'];
+  return null;
+}
+function sortHand(hand, g) {
+  const v = (c) => {
+    const k = Object.keys(KRIT).indexOf(c), r = RANKS.indexOf(c[1]), s = SUITS.indexOf(c[0]);
+    if (k >= 0) return 1000 - k;
+    if (g.schlag && c[1] === g.schlag) return c[0] === g.trumpf ? 900 : 800 - s;
+    if (c[0] === g.trumpf) return 700 + r;
+    return (4 - s) * 10 + r;
+  };
+  return hand.slice().sort((a, b) => v(b) - v(a));
+}
+
+function renderAll(events = []) {
+  if (!state) return;
+  renderClaims();
+  if (!state.game) { document.title = 'Watten'; closeRound(); show('lobby'); renderLobby(); return; }
+  show('game');
+  renderScore(); renderAnsage(); renderSeats(); renderCenter(); renderHand(events); renderPanel(); renderRound();
+  const g = state.game;
+  document.title = myMove(g) ? 'Du bist dran! Watten' : 'Watten';
+}
+
+function myMove(g) {
+  if (g.phase === 'gestrichen') return g.deciding === team(state.seat);
+  if (g.offer) return g.offer.to === state.seat;
+  if (g.phase === 'schlag' && !g.looked) return g.trumpfSeat === state.seat;
+  if (g.bid) return g.bid.team !== team(state.seat);
+  return g.turn === state.seat;
+}
+
+function renderScore() {
+  const g = state.game, me = team(state.seat);
+  const board = el('div', 'board'), strip = el('div', 'strip');
+  for (const t of [0, 1]) {
+    const str = g.gestrichen[t] && g.score[t] < g.rules.target;
+    const num = el('b', `num n${t}${str ? ' str' : ''}`, g.score[t]);
+    num.setAttribute('aria-label', `Team ${t ? 'Rot' : 'Blau'}: ${g.score[t]} Punkte${str ? ', gestrichen' : ''}`);
+    board.append(num);
+    const col = el('div', COLOR[t]), row = el('div', 'who', t === me ? (two() ? 'Du' : 'Wir') : two() ? foe() : 'Andere');
+    const won = el('span', 'won'); won.title = 'Stiche in dieser Runde'; won.setAttribute('aria-label', `${g.tricksWon[t]} Stiche`);
+    for (let i = 0; i < 3; i++) won.append(el('i', i < g.tricksWon[t] ? 'on' : ''));
+    const line = el('div', 'ln'); line.append(row, won); col.append(line);
+    const notes = [];
+    if (g.bummerl[t] || g.bummerlTarget !== 1) notes.push(`Bummerl ${g.bummerl[t]}${g.bummerlTarget ? `/${g.bummerlTarget}` : ''}`);
+    const n = el('small', '', notes.join('')); if (str) { n.textContent = notes.length ? `${notes[0]}, ` : ''; n.append(el('em', '', 'gestrichen')); }
+    col.append(n); strip.append(col);
+  }
+  $('score').replaceChildren(board, strip);
+}
+
+function renderAnsage() {
+  const g = state.game, box = $('ansage'); box.replaceChildren();
+  const dl = el('dl');
+  const row = (k, v, icon) => { const d = el('div'), dd = el('dd'); if (icon) dd.innerHTML = icon; dd.append(v); d.append(el('dt', '', k), dd); dl.append(d); };
+  row('Trumpf', g.trumpf ? Cards.SUIT[g.trumpf] : 'noch offen', g.trumpf ? Cards.icon(g.trumpf) : '');
+  row('Schlag', g.schlag ? Cards.RANK[g.schlag] : 'noch offen');
+  const mini = el('div', 'mini');
+  mini.innerHTML = g.trumpf ? Cards.svg(g.trumpf + g.schlag) : Cards.back;
+  mini.append(el('span', '', 'Haubi'));
+  box.append(dl, mini, el('div', 'worth', g.bid ? `Zählt ${g.value}, geboten ${g.bid.value}` : `Runde zählt ${g.value} Punkte`));
+}
+
+/* Jeder Platz wird einmal aufgebaut und danach nur aktualisiert, damit laufende Zeichen nicht abbrechen. */
+const seatDom = [null, null, null, null];
+const deuten = () => state.size === 4;
+function buildSeat(pos, i) {
+  const box = $('seat' + pos), key = `${i}/${state.size}/${state.code}/${state.players[i].avatar}`;
+  if (seatDom[pos] && seatDom[pos].key === key) return seatDom[pos];
+  const d = { key, plate: el('div'), nm: el('span', 'nm'), sub: el('div', 'sub'), backs: el('div', 'backs'), row: el('div', 'facerow'), bubble: el('div', 'bubble'), fig: null };
+  d.fig = Figuren.make(state.players[i].avatar); d.fig.classList.add(COLOR[team(i)]); d.row.append(d.fig);
+  if (!pos && deuten()) shoulderPads(d.fig);
+  if (pos) d.row.append(d.backs);
+  d.plate.append(d.nm);
+  d.bubble.hidden = true;
+  box.replaceChildren(d.row, d.plate, d.sub, d.bubble);
+  return (seatDom[pos] = d);
+}
+
+function renderSeats() {
+  const g = state.game;
+  if (state.size === 2) for (const p of [1, 3]) { $('seat' + p).replaceChildren(); seatDom[p] = null; }
+  state.players.forEach((p, i) => {
+    const pos = posOf(i), d = buildSeat(pos, i);
+    const active = g.phase === 'gestrichen' ? g.deciding === team(i) : g.offer ? g.offer.to === i : g.phase === 'schlag' && !g.looked ? g.trumpfSeat === i : g.bid ? g.bid.team !== team(i) : g.turn === i;
+    d.plate.className = `plate ${COLOR[team(i)]}${active ? ' turn' : ''}${p.online ? '' : ' off'}`;
+    d.nm.textContent = p.name;
+    const notes = [];
+    if (p.standin) notes.push('Bot vertritt'); else if (!p.online) notes.push('getrennt');
+    if (active) notes.push(g.bid || g.offer || g.phase === 'gestrichen' || (g.phase === 'schlag' && !g.looked) ? 'überlegt' : 'am Zug');
+    if (g.dealer === i) notes.push('Geber');
+    if (g.taken[i]) notes.push(`${g.taken[i]} Kritische`);
+    d.sub.textContent = notes.join(', ');
+    d.backs.replaceChildren();
+    if (pos) for (let k = 0; k < g.counts[i]; k++) { const c = el('div'), x = k - (g.counts[i] - 1) / 2; c.innerHTML = Cards.back; c.style.transform = `rotate(${x * 7}deg) translateY(${x * x * 1.6}px)`; d.backs.append(c); }
+  });
+  renderSignControls();
+}
+
+/* ---------- Deuten ---------- */
+let pauseUntil = 0, tapTimer = null, pauseTimer = null;
+const taps = { right: false, left: 0 };
+const canKrit = (g) => deuten() && g.hand.length > 0 && !['roundEnd', 'gameEnd', 'gameOver'].includes(g.phase);
+const canShoulder = (g) => deuten() && ['gestrichen', 'play', 'trickEnd'].includes(g.phase);
+
+function shoulderPads(fig) {
+  for (const [side, label] of [['r', 'Rechte Schulter: Haubi'], ['l', 'Linke Schulter: weitere Schläge']]) {
+    const b = el('button', 'pad pad-' + side); b.setAttribute('aria-label', label);
+    b.onclick = () => {
+      if (!state || !state.game || !canShoulder(state.game) || Date.now() < pauseUntil) return;
+      if (side === 'r') taps.right = true; else taps.left = Math.min(ZEICHEN.MAX_LINKS, taps.left + 1);
+      b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { sendSign({ right: taps.right, left: taps.left }); taps.right = false; taps.left = 0; }, ZEICHEN.TIPP_WARTEN);
+    };
+    fig.append(b);
+  }
+}
+function sendSign(m) {
+  const n = m.krit ? 1 : (m.right ? 1 : 0) + m.left;
+  pauseUntil = Date.now() + n * ZEICHEN.DAUER + ZEICHEN.PAUSE + 150;
+  send({ type: 'sign', ...m });
+  renderSignControls();
+  clearTimeout(pauseTimer);
+  pauseTimer = setTimeout(renderSignControls, pauseUntil - Date.now() + 20);
+}
+const kritButtons = Object.entries(ZEICHEN.KRITISCHE_ZEICHEN).map(([k, z]) => {
+  const b = el('button', 'kbtn', z.name); b.setAttribute('aria-label', `${z.name} deuten`);
+  b.onclick = () => { if (Date.now() >= pauseUntil && !tapTimerActive()) sendSign({ krit: k }); };
+  $('krits').append(b); return b;
+});
+const tapTimerActive = () => taps.right || taps.left > 0;
+function renderSignControls() {
+  if (!state || !state.game) return;
+  const g = state.game, pause = Date.now() < pauseUntil;
+  $('krits').hidden = !deuten();
+  for (const b of kritButtons) b.disabled = pause || !canKrit(g);
+  const f = seatDom[0] && seatDom[0].fig;
+  if (f) f.classList.toggle('ready', !pause && canShoulder(g));
+}
+
+/* ---------- Emotes ---------- */
+let emoteMute = !!store.get('localStorage', 'watten-emotes-stumm'), emoteUntil = 0;
+function showEmote(m) {
+  if (emoteMute || !state || !state.game) return;
+  const d = seatDom[posOf(m.seat)], e = ZEICHEN.EMOTES[m.n]; if (!d || !e) return;
+  const b = d.bubble; b.classList.toggle('pic', !!e.bild);
+  if (e.bild) { b.innerHTML = EmoteBilder[e.bild]; b.setAttribute('aria-label', e.name); } else { b.textContent = e.text; b.removeAttribute('aria-label'); }
+  b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+  clearTimeout(d.bt); d.bt = setTimeout(() => { b.hidden = true; }, ZEICHEN.EMOTE_DAUER);
+}
+function closeEmotes() { $('emotes').hidden = true; $('btn-emote').setAttribute('aria-expanded', 'false'); }
+ZEICHEN.EMOTES.forEach((e, n) => {
+  const b = el('button', 'emo'); if (e.bild) { b.innerHTML = EmoteBilder[e.bild]; b.setAttribute('aria-label', e.name); } else b.textContent = e.text;
+  b.onclick = () => {
+    closeEmotes(); if (Date.now() < emoteUntil) return;
+    emoteUntil = Date.now() + ZEICHEN.EMOTE_DAUER + ZEICHEN.EMOTE_PAUSE + 100;
+    send({ type: 'emote', n }); $('btn-emote').disabled = true;
+    setTimeout(() => { $('btn-emote').disabled = false; }, emoteUntil - Date.now());
+  };
+  $('emotes').append(b);
+});
+$('btn-emote').onclick = () => { const o = $('emotes').hidden; $('emotes').hidden = !o; $('btn-emote').setAttribute('aria-expanded', String(o)); };
+document.addEventListener('pointerdown', (e) => { if (!$('emotes').hidden && !e.target.closest('#emotes,#btn-emote')) closeEmotes(); });
+
+/* ---------- Menü, Ton, Statistik ---------- */
+function renderMenu() {
+  $('vol').value = Klang.mute ? 0 : Math.round(Klang.vol * 100);
+  $('btn-mute').textContent = Klang.mute ? 'Ton an' : 'Ton aus';
+  $('btn-emute').textContent = emoteMute ? 'Emotes wieder anzeigen' : 'Emotes stummschalten';
+}
+$('btn-menu').onclick = () => { closeEmotes(); renderMenu(); $('dlg-menu').showModal(); };
+$('vol').oninput = () => { Klang.vol = $('vol').value / 100; $('btn-mute').textContent = 'Ton aus'; };
+$('vol').onchange = () => Klang.play('karte');
+$('btn-mute').onclick = () => { Klang.mute = !Klang.mute; renderMenu(); Klang.play('karte'); };
+$('btn-emute').onclick = () => { emoteMute = !emoteMute; store.set('localStorage', 'watten-emotes-stumm', emoteMute || null); renderMenu(); };
+$('btn-stats').onclick = $('btn-lobby-stats').onclick = () => send({ type: 'stats' });
+function showStats(m) {
+  const d = $('dlg-stats'), t = el('table', 'stats'), head = el('tr');
+  for (const h of ['Name', 'Partien', 'Siege', 'Bummerl', 'Stiche']) head.append(el('th', '', h));
+  t.append(head);
+  for (const p of m.list) { const r = el('tr'); r.append(el('td', '', p.name), ...['partien', 'siege', 'bummerl', 'stiche'].map((k) => el('td', '', p[k]))); t.append(r); }
+  d.replaceChildren(el('h2', '', 'Statistik'), t);
+  if (!m.durable) d.append(el('p', 'small', 'Auf diesem kostenlosen Server geht die Statistik bei jedem Neustart verloren.'));
+  const f = el('form'); f.method = 'dialog'; f.append(el('button', 'btn primary', 'Schließen')); d.append(f);
+  if (!d.open) d.showModal();
+}
+
+/* ---------- Hinweise und große Momente ---------- */
+let noticeTimer;
+function notice(m) {
+  const n = $('notice');
+  n.textContent = { away: `${m.name} ist weg.`, bot: `Für ${m.name} spielt jetzt ein Bot.`, back: `${m.name} ist wieder da.` }[m.kind] || '';
+  n.classList.add('on'); clearTimeout(noticeTimer); noticeTimer = setTimeout(() => n.classList.remove('on'), 3200);
+}
+let momentTimer;
+/** Höchstens 1,5 Sekunden, liegt über allem, nimmt keine Eingaben an und hält das Spiel nicht auf. */
+function moment(html) {
+  const m = $('moment'); m.innerHTML = html; clearTimeout(momentTimer);
+  try { if (m.matches(':popover-open')) m.hidePopover(); m.showPopover(); } catch { m.classList.add('open'); }
+  Klang.play('gross');
+  momentTimer = setTimeout(() => { try { m.hidePopover(); } catch { m.classList.remove('open'); } m.replaceChildren(); }, 1450);
+}
+
+function pack(cls, n) {
+  const p = el('div', 'pk ' + cls), layers = Math.max(1, Math.ceil(n / 4));
+  for (let i = 0; i < layers; i++) { const d = el('div'); d.innerHTML = Cards.back; d.style.transform = `translate(${-i * 0.6}px,${-i * 2}px)`; p.append(d); }
+  return p;
+}
+function renderPile(g) {
+  const pile = $('pile'); pile.replaceChildren(); pile.className = 'pile';
+  if (g.phase !== 'cut' && g.phase !== 'peek') return;
+  if (g.phase === 'peek') { pile.classList.add('up'); pile.append(pack('bot', g.deckCount - g.lifted), pack('top', g.lifted)); }
+  else pile.append(pack('bot', g.deckCount));
+}
+function renderCenter() {
+  const g = state.game;
+  renderPile(g);
+  for (let p = 0; p < 4; p++) { const s = document.querySelector('.slot.p' + p); s.replaceChildren(); s.className = 'slot p' + p; }
+  for (const t of g.trick) {
+    const s = document.querySelector('.slot.p' + posOf(t.seat));
+    s.innerHTML = Cards.svg(t.card);
+    if (g.winner != null) s.classList.add(g.winner === t.seat ? 'win' : 'lose');
+  }
+}
+
+function renderHand(events) {
+  const g = state.game, box = $('hand'); box.replaceChildren();
+  box.classList.toggle('deal', events.some((e) => e.t === 'deal' || (e.t === 'schoenere' && e.packets.some((p) => p.seat === state.seat))));
+  const myTurn = g.phase === 'play' && g.turn === state.seat && !g.bid;
+  const say = g.turn === state.seat && (g.phase === 'trumpf' || (g.phase === 'schlag' && g.looked && !g.offer)) ? g.phase : null;
+  box.classList.toggle('say', !!say);
+  for (const [k, c] of sortHand(g.hand, g).entries()) {
+    const b = el('button', 'card'), x = k - (g.hand.length - 1) / 2;
+    b.style.setProperty('--r', `${x * 4}deg`); b.style.setProperty('--y', `${x * x * 4}%`); b.dataset.card = c; b.innerHTML = Cards.svg(c);
+    b.setAttribute('aria-label', Cards.name(c));
+    if (say) {
+      // Ansagen: Die angetippte Karte bestimmt Schlag oder Trumpf
+      const what = say === 'schlag' ? Cards.RANK[c[1]] : Cards.SUIT[c[0]];
+      const tag = el('span', 'tag haubi'); if (say === 'trumpf') tag.innerHTML = Cards.icon(c[0]);
+      tag.append(what); b.append(tag); b.classList.add('can');
+      b.setAttribute('aria-label', `${what} ansagen (${Cards.name(c)})`);
+      b.onclick = () => act({ type: say, card: c });
+      box.append(b); continue;
+    }
+    const t = tagFor(c, g); if (t) b.append(el('span', 'tag ' + t[0], t[1]));
+    if (myTurn && g.legal.includes(c)) { b.classList.add('can'); b.onclick = () => act({ type: 'play', card: c }); }
+    else { b.disabled = true; if (myTurn) b.classList.add('no'); }
+    box.append(b);
+  }
+}
+
+let cutPos = 16;
+let throwAsk = false; // Sicherheitsfrage beim Hinschmeißen offen?
+function renderPanel() {
+  const g = state.game, me = state.seat, box = $('panel'); box.replaceChildren();
+  const status = $('status'); let text = '';
+  const btn = (label, cls, fn) => { const b = el('button', 'btn ' + cls, label); b.onclick = fn; box.append(b); return b; };
+  const mine = g.turn === me, who = g.turn != null ? nm(g.turn) : '';
+  if (!g.canThrowIn) throwAsk = false;
+  switch (g.phase) {
+    case 'cut':
+      if (mine) {
+        text = me === g.dealer || g.taken[me] ? 'Du darfst nach einer Kritischen schauen.' : 'Du hebst ab.';
+        const w = el('div', 'cutter'), r = el('input');
+        r.type = 'range'; r.min = 1; r.max = g.deckCount - 1; cutPos = r.value = Math.min(cutPos, g.deckCount - 1); r.setAttribute('aria-label', 'Wie viele Karten du abhebst');
+        r.oninput = () => { cutPos = +r.value; };
+        w.append(el('span', '', 'wenig'), r, el('span', '', 'viel')); box.append(w);
+        btn('Abheben und schauen', 'primary', () => act({ type: 'cut', pos: +r.value }));
+        btn('Nicht abheben, austeilen', '', () => act({ type: 'skipCut' }));
+      } else text = `${who} ${g.taken.some(Boolean) || g.turn === g.dealer ? 'darf nach einer Kritischen schauen.' : 'hebt ab.'}`;
+      break;
+    case 'peek':
+      if (mine) {
+        const d = el('div', 'peekcard'); d.innerHTML = Cards.svg(g.peek.card); box.append(d);
+        if (g.peek.kritisch) {
+          text = `Unten liegt der ${KRIT[g.peek.card]}!`;
+          btn(`${KRIT[g.peek.card]} nehmen`, 'primary', () => act({ type: 'take' }));
+          btn('Liegen lassen', '', () => act({ type: 'leave' }));
+        } else { text = 'Keine Kritische. Gleich wird ausgeteilt.'; btn('Weiter', '', () => act({ type: 'leave' })); }
+      } else text = `${who} schaut unter den Stapel.`;
+      break;
+    case 'schlag': {
+      const o = g.offer;
+      if (o) {
+        const what = o.type === 'tausch' ? 'Schlag und Trumpf tauschen' : 'beide fünf neue Karten';
+        if (o.to === me) {
+          text = `${nm(o.from)} bietet dir ${OFFER[o.type]} an: ${what}.`;
+          btn('Annehmen', 'primary', () => act({ type: 'accept' }));
+          btn('Ablehnen', '', () => act({ type: 'decline' }));
+        } else text = `${o.from === me ? 'Du bietest' : nm(o.from) + ' bietet'} ${OFFER[o.type]} an. ${nm(o.to)} überlegt.`;
+        break;
+      }
+      if (mine) text = g.looked ? 'Tippe auf die Karte, deren Schlag du ansagst.' : `Du sagst gleich den Schlag an. ${nm(g.trumpfSeat)} schaut noch sein Blatt an.`;
+      else if (g.trumpfSeat === me) text = g.looked ? `${who} sagt den Schlag an, dann du den Trumpf.` : 'Du sagst nachher den Trumpf an. Passt dein Blatt?';
+      else text = `${who} sagt den Schlag an.`;
+      if (g.trumpfSeat === me && !g.looked) btn('Passt', 'primary', () => act({ type: 'looked' }));
+      for (const t of g.offers) btn(`${OFFER[t]} anbieten`, '', () => act({ type: 'offer', offer: t }));
+      break;
+    }
+    case 'trumpf':
+      text = mine ? `Schlag ist ${Cards.RANK[g.schlag]}. Tippe auf die Karte, deren Farbe Trumpf wird.` : `${who} sagt den Trumpf an.`;
+      break;
+    case 'gestrichen':
+      if (g.deciding === team(me)) {
+        text = two() ? 'Du bist gestrichen. Spielst du die Runde?' : 'Ihr seid gestrichen. Spielt ihr die Runde?';
+        btn(`Spielen, zählt ${g.rules.gestrichenPlay}`, 'primary', () => act({ type: 'decide', play: true }));
+        btn(`Gehen, ${g.rules.gestrichenFold} für ${them()}`, 'danger', () => act({ type: 'decide', play: false }));
+      } else text = two() ? `${foe()} ist gestrichen und überlegt, ob die Runde gespielt wird.` : `${nm((me + 1) % 4)} und ${nm((me + 3) % 4)} sind gestrichen und entscheiden, ob sie spielen.`;
+      break;
+    case 'play':
+      if (g.bid) {
+        if (g.bid.team !== team(me)) {
+          text = `${nm(g.bid.seat)} bietet ${g.bid.value}. ${two() ? 'Hältst du?' : 'Haltet ihr?'}`;
+          btn(`Halten, zählt ${g.bid.value}`, 'primary', () => act({ type: 'hold' }));
+          btn(`Gehen, ${g.value} für ${them()}`, 'danger', () => act({ type: 'fold' }));
+        } else text = `${g.bid.seat === me ? 'Du bietest' : nm(g.bid.seat) + ' bietet'} ${g.bid.value}. ${two() ? `${foe()} überlegt.` : 'Die andern überlegen.'}`;
+      } else {
+        const oder = g.trickNo === 1 && g.trick.length && g.trick[0].card === g.trumpf + g.schlag;
+        text = mine ? (oder ? (g.legal.length < g.hand.length || g.hand.every((c) => c[0] === g.trumpf || KRIT[c]) ? 'Trumpf oder Kritisch! Du bist dran.' : 'Kein Trumpf, keine Kritische: Du darfst alles spielen.') : g.trick.length ? 'Du bist dran.' : 'Du spielst aus.') : `${who} ist am Zug.`;
+        if (throwAsk) {
+          text = `Wirklich hinschmeißen? ${theyGet()} ${g.value} Punkte.`;
+          btn('Hinschmeißen', 'danger', () => { throwAsk = false; act({ type: 'throwIn' }); });
+          btn('Weiterspielen', '', () => { throwAsk = false; renderPanel(); });
+        } else {
+          if (g.canRaise) btn(`${g.value + 1} bieten`, '', () => act({ type: 'raise' }));
+          if (g.canThrowIn) btn('Hinschmeißen', '', () => { throwAsk = true; renderPanel(); });
+        }
+      }
+      break;
+    case 'trickEnd': text = g.winner === me ? 'Der Stich gehört dir.' : `Der Stich geht an ${nm(g.winner)}.`; break;
+  }
+  status.textContent = text; status.classList.toggle('mine', myMove(g));
+}
+
+function closeRound() { if ($('dlg-round').open) $('dlg-round').close(); }
+function renderRound() {
+  const g = state.game, d = $('dlg-round');
+  if (!['roundEnd', 'gameEnd', 'gameOver'].includes(g.phase)) { closeRound(); return; }
+  const me = team(state.seat), won = g.result.team === me, over = g.phase === 'gameOver', part = g.phase === 'gameEnd';
+  const duo = !two(), names = (t) => (duo ? `${nm(t)} und ${nm(t + 2)}` : nm(t));
+  const why = {
+    tricks: `${won ? (duo ? 'Ihr habt' : 'Du hast') : names(g.result.team) + (duo ? ' haben' : ' hat')} drei Stiche gemacht.`,
+    fold: `${g.result.seat === state.seat ? 'Du bist' : nm(g.result.seat) + ' ist'} beim Bieten gegangen.`,
+    throwIn: `${g.result.seat === state.seat ? 'Du hast' : nm(g.result.seat) + ' hat'} hingeschmissen.`,
+    gestrichenFold: `${g.result.seat === state.seat ? 'Du hast' : nm(g.result.seat) + ' hat'} gestrichen auf die Runde verzichtet.`,
+  }[g.result.reason];
+  const faces = el('div', 'sieger');
+  if (over || part) state.players.forEach((p, i) => { if (team(i) === g.result.team) { const b = Figuren.bild(p.avatar); b.classList.add(COLOR[team(i)]); faces.append(b); } });
+  d.replaceChildren(faces,
+    el('h2', '', over ? (won ? 'Gewonnen!' : 'Verloren') : part ? (won ? 'Partie gewonnen!' : `Bummerl für ${duo ? 'euch' : 'dich'}`) : won ? `Runde für ${duo ? 'euch' : 'dich'}` : `Runde für ${them()}`),
+    el('p', '', `${why} Das gibt ${g.result.points} Punkte.`),
+    el('div', 'big', `${g.score[me]} : ${g.score[1 - me]}`), el('div', '', duo ? 'Wir : Die andern' : `Du : ${foe()}`));
+  if (part || (over && g.bummerlTarget !== 1)) d.append(el('p', 'tally', `${duo ? 'Wir haben' : 'Du hast'} ${bummerl(g.bummerl[me])}, ${them()} ${bummerl(g.bummerl[1 - me])}.`));
+  const row = el('div', 'btns');
+  const b = (t, c, fn) => { const x = el('button', 'btn ' + c, t); x.onclick = fn; row.append(x); return x; };
+  if (over) {
+    const yes = state.votes.includes(state.seat);
+    const missing = state.players.filter((p, i) => !p.bot && !p.standin && !state.votes.includes(i)).map((p) => p.name);
+    b(yes ? `Warte auf ${missing.join(' und ')}` : 'Revanche', 'primary', () => { lock(); send({ type: 'rematch' }); }).disabled = yes;
+    if (!yes && state.votes.length) d.append(el('p', 'tally', `${state.votes.map((i) => nm(i)).join(' und ')} ${state.votes.length > 1 ? 'wollen' : 'will'} eine Revanche.`));
+    b(duo ? 'Zurück zum Tisch, Teams ändern' : 'Zurück zum Tisch', '', () => { lock(); send({ type: 'toLobby' }); });
+  } else {
+    const done = g.ready.includes(state.seat);
+    b(done ? `Warte auf ${them()} (${g.ready.length} von ${g.n})` : part ? 'Nächste Partie' : 'Nächste Runde', 'primary', () => act({ type: 'ready' })).disabled = done;
+    if (part && state.host) b('Spiel beenden, zurück zum Tisch', '', () => { lock(); send({ type: 'toLobby' }); });
+  }
+  d.append(row);
+  if (!d.open) d.showModal();
+}
+
+function renderClaims() {
+  const d = $('dlg-claim'), c = state.claims && state.claims[0];
+  if (!c) { if (d.open) d.close(); return; }
+  d.dataset.mode = 'ask';
+  d.replaceChildren(el('h2', '', 'Wieder da?'), el('p', '', `Jemand möchte von einem neuen Gerät als ${c.name} weiterspielen und sieht dann dessen Karten. Ist das wirklich ${c.name}?`));
+  const row = el('div', 'btns');
+  for (const [t, cl, ok] of [['Ja, reinlassen', 'primary', true], ['Nein', '', false]]) { const b = el('button', 'btn ' + cl, t); b.onclick = () => send({ type: 'claim', id: c.id, ok }); row.append(b); }
+  d.append(row); if (!d.open) d.showModal();
+}
+
+let toastTimer;
+function toast(t, ms = 1500) { const x = $('toast'); x.textContent = t; x.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => x.classList.remove('on'), ms); }
+
+/* ---------- Animationen ---------- */
+const rect = (n) => n.getBoundingClientRect();
+const mid = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+function flyer(html, w) { const d = el('div'); d.innerHTML = html; d.style.width = w + 'px'; $('fx').append(d); return d; }
+function move(node, from, to, w, ms, o = {}) {
+  const h = w * 1.765, at = (p, r = 0, s = 1) => `translate(${p.x - w / 2}px,${p.y - h / 2}px) rotate(${r}deg) scale(${s})`;
+  const a = node.animate([{ transform: at(from, o.r0, o.s0), opacity: 1 }, { transform: at(to, o.r1, o.s1), opacity: o.fade ? 0 : 1 }],
+    { duration: calm.matches ? 1 : ms, delay: calm.matches ? 0 : o.delay || 0, easing: 'cubic-bezier(.25,.75,.3,1)', fill: 'both' });
+  return Promise.race([a.finished, wait(ms + (o.delay || 0) + 250)]);
+}
+const cw = () => rect($('pile')).width;
+function handSpot(pos) {
+  if (pos === 0) return mid(rect($('hand')));
+  const b = $('seat' + pos).querySelector('.backs'); return mid(rect(b || $('seat' + pos)));
+}
+
+async function shuffleAnim(c, w, times) {
+  const cards = Array.from({ length: 12 }, () => flyer(Cards.back, w));
+  for (let k = 0; k < times; k++) {
+    await Promise.all(cards.map((d, i) => move(d, { x: c.x, y: c.y - i * 1.2 }, { x: c.x + (i % 2 ? 1 : -1) * w * 0.62, y: c.y - i * 1.2 }, w, 190, { r1: i % 2 ? 7 : -7 })));
+    await Promise.all(cards.map((d, i) => move(d, { x: c.x + (i % 2 ? 1 : -1) * w * 0.62, y: c.y - i * 1.2 }, { x: c.x, y: c.y - i * 1.2 }, w, 170, { delay: i * 14, r0: i % 2 ? 7 : -7 })));
+  }
+}
+async function dealAnim(packets, next, c, w) {
+  for (const p of packets) {
+    const tp = posOf(p.seat, next), jobs = [];
+    for (let i = 0; i < p.n; i++) jobs.push(move(flyer(Cards.back, w), c, { x: handSpot(tp).x + (i - (p.n - 1) / 2) * (tp ? 8 : w * 0.6), y: handSpot(tp).y }, w, 300, { delay: i * 50, s1: tp ? 0.62 : 1 }));
+    await Promise.all(jobs);
+  }
+}
+
+async function animate(e, next) {
+  const who = e.seat != null ? (e.seat === next.seat ? 'Du' : nm(e.seat, next)) : '';
+  const du = e.seat === next.seat;
+  const pos = e.seat != null ? posOf(e.seat, next) : 0;
+  switch (e.t) {
+    case 'shuffle': {
+      // Tisch der neuen Runde schon zeigen, aber ohne Aktionen
+      state = next; closeRound(); show('game'); renderScore(); renderAnsage(); renderSeats(); renderCenter(); renderHand([]);
+      $('panel').replaceChildren(); $('status').textContent = `${nm(next.game.dealer)} mischt.`; $('status').classList.remove('mine');
+      const pile = $('pile'), w = cw(), c = mid(rect(pile)); pile.replaceChildren();
+      Klang.play('mischen');
+      if (calm.matches) break;
+      await shuffleAnim(c, w, 3);
+      break;
+    }
+    case 'cut': {
+      const pile = $('pile'), n = next.game.deckCount;
+      $('panel').replaceChildren();
+      pile.className = 'pile'; pile.replaceChildren(pack('bot', n - e.pos), pack('top', e.pos));
+      await wait(60); pile.classList.add('up'); await wait(480);
+      break;
+    }
+    case 'peekEnd': {
+      if (e.took) {
+        toast(du ? 'Du nimmst die Kritische' : `${who} nimmt eine Kritische`);
+        const w = cw(), p = $('pile').querySelector('.top');
+        if (p) await move(flyer(Cards.back, w), mid(rect(p)), handSpot(pos), w, 550, { r0: 9, s1: pos ? 0.62 : 1 });
+      } else toast(e.found ? `${who} lässt die Kritische liegen` : 'Keine Kritische');
+      const top = $('pile').querySelector('.top');
+      if (top) { top.parentNode.prepend(top); await wait(40); $('pile').classList.remove('up'); await wait(460); }
+      break;
+    }
+    case 'skipCut': toast(du ? 'Du hebst nicht ab' : `${who} hebt nicht ab`, 1000); await wait(500); break;
+    case 'deal': {
+      $('panel').replaceChildren(); $('status').textContent = `${nm(next.game.dealer)} teilt aus.`; $('status').classList.remove('mine');
+      const w = cw(), c = mid(rect($('pile')));
+      if (calm.matches) break;
+      await dealAnim(e.packets, next, c, w);
+      break;
+    }
+    case 'offer': toast(`${who} ${du ? 'bietest' : 'bietet'} ${OFFER[e.offer]} an`); break;
+    case 'answer': toast(e.yes ? `${who} ${du ? 'nimmst' : 'nimmt'} an` : `${who} ${du ? 'lehnst' : 'lehnt'} ab`); await wait(e.yes ? 700 : 300); break;
+    case 'schoenere': {
+      $('panel').replaceChildren(); $('status').textContent = 'Schönere: neu gemischt wird für die zwei Ansager.'; $('status').classList.remove('mine');
+      const w = cw(), c = mid(rect($('pile')));
+      if (calm.matches) break;
+      const back = e.packets.map((p) => {
+        const tp = posOf(p.seat, next), from = handSpot(tp), box = tp ? $('seat' + tp).querySelector('.backs') : $('hand');
+        const jobs = [0, 1, 2, 3, 4].map((i) => move(flyer(Cards.back, w), { x: from.x + (i - 2) * (tp ? 8 : w * 0.6), y: from.y }, c, w, 340, { delay: i * 40, s0: tp ? 0.62 : 1 }));
+        for (const k of box.children) k.style.visibility = 'hidden';
+        return Promise.all(jobs);
+      });
+      await Promise.all(back);
+      $('fx').replaceChildren();
+      Klang.play('mischen');
+      await shuffleAnim(c, w, 2);
+      await dealAnim(e.packets, next, c, w);
+      break;
+    }
+    case 'throwIn': toast(`${who} schmeißt hin`, 1600); await wait(1100); break;
+    case 'schlag': toast(`${who} ${du ? 'sagst' : 'sagt'}: ${Cards.RANK[e.rank]}`); await wait(500); break;
+    case 'trumpf': toast(`${who} ${du ? 'sagst' : 'sagt'}: ${Cards.SUIT[e.suit]} ist Trumpf`); await wait(500); break;
+    case 'decide': toast(e.play ? `${who} ${du ? 'sagst' : 'sagt'}: Wir spielen` : `${who} ${du ? 'gehst' : 'geht'}`); await wait(500); break;
+    case 'raise': Klang.play('klopfen'); toast(`${who} ${du ? 'bietest' : 'bietet'} ${e.value}`); break;
+    case 'hold': toast(`${who} ${du ? 'hältst' : 'hält'}, zählt ${e.value}`); break;
+    case 'fold': toast(`${who} ${du ? 'gehst' : 'geht'}`); await wait(900); break;
+    case 'play': {
+      const w = cw(), slot = rect(document.querySelector('.slot.p' + pos));
+      let from = handSpot(pos);
+      if (du) { const c = $('hand').querySelector(`[data-card="${e.card}"]`); if (c) { from = mid(rect(c)); c.style.visibility = 'hidden'; } }
+      else { const b = $('seat' + pos).querySelector('.backs>div:last-child'); if (b) b.style.visibility = 'hidden'; }
+      const rot = [2, -5, -3, 6][pos], base = document.querySelector('.slot.p' + pos);
+      const o = $('center').getBoundingClientRect(), shift = [[.42, .09], [-1.25, .03], [-.42, -.09], [1.25, -.02]][pos];
+      const to = base.children.length ? mid(slot) : { x: o.left + o.width / 2 + shift[0] * w, y: o.top + o.height / 2 + shift[1] * w * 1.765 };
+      await move(flyer(Cards.svg(e.card), w), from, to, w, 380, { s0: pos ? 0.62 : 1, r1: rot });
+      Klang.play('karte');
+      if (e.card === 'HK') moment(`<div class="gross max">${Cards.svg('HK')}<b>Der Max!</b></div>`);
+      if (e.oder) toast('Trumpf oder Kritisch!', 1900);
+      break;
+    }
+    case 'collect': {
+      const w = cw(), to = handSpot(pos);
+      Klang.play('stich');
+      await Promise.all([...document.querySelectorAll('.slot')].filter((s) => s.children.length).map((s) => {
+        const f = flyer(s.innerHTML, w), from = mid(rect(s)); s.replaceChildren();
+        return move(f, from, to, w, 420, { s1: 0.35, fade: true });
+      }));
+      break;
+    }
+  }
+}

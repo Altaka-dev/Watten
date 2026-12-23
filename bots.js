@@ -1,0 +1,145 @@
+'use strict';
+/*
+ * Bots. Ein Bot bekommt nur game.view(platz), also genau das, was ein Mensch an diesem Platz sieht.
+ * decide() liefert eine Aktion oder null (nichts zu tun).
+ */
+const { strength, isKritisch, teamOf, RANKS, SUITS } = require('./engine');
+
+const NAMES = ['Bot Xaver', 'Bot Zenzi', 'Bot Korbi', 'Bot Resi'];
+const chance = (p) => Math.random() < p;
+
+/** Geschätzte Stichzahl einer Karte (0 bis 1). */
+function cardWorth(card, trumpf, schlag, n) {
+  const s = strength(card, null, trumpf, schlag);
+  let w;
+  if (s >= 1000) w = 0.97;
+  else if (s >= 998) w = 0.92;
+  else if (s === 900) w = 0.85;
+  else if (s === 800) w = 0.66;
+  else if (s >= 700) w = 0.26 + 0.04 * (s - 700);
+  else w = { A: 0.24, K: 0.16, O: 0.1 }[card[1]] || 0.04;
+  return n === 2 ? w + (1 - w) * 0.32 : w; // zu zweit sind weniger starke Karten im Spiel
+}
+const handWorth = (hand, trumpf, schlag, n) => hand.reduce((x, c) => x + cardWorth(c, trumpf, schlag, n), 0);
+
+/** Beste Ansage aus der eigenen Hand. Ist der andere Teil noch offen, wird über ihn gemittelt. */
+function bestSchlag(hand, n) {
+  return best(hand, (c) => SUITS.reduce((x, s) => x + handWorth(hand, s, c[1], n), 0) / SUITS.length);
+}
+function bestTrumpf(hand, schlag, n) {
+  return best(hand, (c) => handWorth(hand, c[0], schlag, n));
+}
+function best(list, f) {
+  let top = null;
+  for (const c of list) { const v = f(c); if (!top || v > top.v) top = { c, v }; }
+  return top;
+}
+function trumpfOutlook(hand, n) {
+  return RANKS.reduce((x, r) => x + bestTrumpf(hand, r, n).v, 0) / RANKS.length;
+}
+
+/** Wert der Zeichen, die sich der Bot von einem Spieler gemerkt hat (in Stichen). */
+const signWorth = (k) => (k ? k.krit.length * 0.94 + (k.haubi ? 0.85 : 0) + k.schlaege * 0.62 : 0);
+/** Stärkste gedeutete Karte eines Spielers. */
+function signPower(k) {
+  if (!k) return 0;
+  if (k.krit.length) return { max: 1000, bell: 999, spitz: 998 }[['max', 'bell', 'spitz'].find((x) => k.krit.includes(x))];
+  return k.haubi ? 900 : k.schlaege ? 800 : 0;
+}
+
+function choosePlay(v, intel = {}) {
+  const power = (c, led) => strength(c, led, v.trumpf, v.schlag);
+  const cheap = (list) => list.slice().sort((a, b) => power(a, null) - power(b, null) || RANKS.indexOf(a[1]) - RANKS.indexOf(b[1]));
+  const cards = cheap(v.legal);
+  const strong = cards[cards.length - 1];
+  const partner = v.n === 4 ? (v.seat + 2) % 4 : null;
+  const pal = partner === null ? 0 : signPower(intel[partner]);
+  if (!v.trick.length) {
+    // Partner hat etwas Starkes gedeutet und ich nicht: klein anspielen und ihn machen lassen
+    if (pal >= 900 && power(strong, null) < 900 && !(v.trickNo === 1 && cards.includes(v.trumpf + v.schlag))) return cards[0];
+    const haubi = v.trumpf + v.schlag;
+    if (v.trickNo === 1 && cards.includes(haubi) && !isKritisch(haubi)) return haubi; // Trumpf-Oder zieht Trümpfe
+    const mine = v.tricksWon[teamOf(v.seat)], theirs = v.tricksWon[1 - teamOf(v.seat)];
+    if (mine === 2 || theirs === 2 || power(strong, null) >= 900) return strong;
+    const side = cards.filter((c) => power(c, null) < 700);
+    return side.length ? side[side.length - 1] : cards[0];
+  }
+  const led = v.trick[0].card[0];
+  const top = v.trick.reduce((a, b) => (power(b.card, led) > power(a.card, led) ? b : a));
+  const last = v.trick.length === v.n - 1;
+  const need = power(top.card, led);
+  if (teamOf(top.seat) === teamOf(v.seat) && (last || need >= 800)) return cards[0]; // Partner hat den Stich
+  // Partner kommt noch dran und kann den Stich laut Zeichen holen
+  if (v.trick.length === 1 && teamOf(top.seat) !== teamOf(v.seat) && pal > Math.max(need, 799) && power(strong, led) < 998) return cards[0];
+  const winners = cards.filter((c) => power(c, led) > need);
+  if (!winners.length) return cards[0];
+  const byLed = winners.sort((a, b) => power(a, led) - power(b, led));
+  if (last) return byLed[0];
+  return byLed.find((c) => power(c, led) >= 700) || byLed[byLed.length - 1];
+}
+
+/**
+ * v: Sicht des Spielers. partnerHuman: Ein verbundener Mensch im Team trifft die Teamentscheidungen.
+ * memo: Notizzettel des Bots für die laufende Runde.
+ */
+function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
+  const me = v.seat, team = teamOf(me), n = v.n;
+  if (memo.round !== v.roundNo) { for (const k of Object.keys(memo)) delete memo[k]; memo.round = v.roundNo; }
+  const mine = v.turn === me;
+
+  // Eigene erwartete Stiche plus grober Anteil des Partners, minus was zum Sieg noch fehlt
+  const margin = () => {
+    const own = handWorth(v.hand, v.trumpf, v.schlag, n);
+    const left = v.hand.length || 1;
+    if (n !== 4) return own + v.tricksWon[team] - 3;
+    const pal = signWorth(intel[(me + 2) % 4]), foes = signWorth(intel[(me + 1) % 4]) + signWorth(intel[(me + 3) % 4]);
+    return own + Math.max(left * 0.2, pal + left * 0.08) - foes * 0.45 + v.tricksWon[team] - 3;
+  };
+
+  switch (v.phase) {
+    case 'cut': return mine ? { type: 'cut', pos: 1 + Math.floor(Math.random() * (v.deckCount - 1)) } : null;
+    case 'peek': return mine ? { type: v.peek.kritisch ? 'take' : 'leave' } : null;
+    case 'schlag': {
+      const outlook = () => (me === v.schlagSeat ? bestSchlag(v.hand, n).v : trumpfOutlook(v.hand, n));
+      const weak = n === 4 ? 1.35 : 2.35;
+      if (v.offer) {
+        if (v.offer.to !== me) return null;
+        if (v.offer.type === 'schoenere') {
+          const yes = outlook() < weak + 0.25 && (memo.again = (memo.again || 0) + 1) <= 3;
+          return { type: yes ? 'accept' : 'decline' };
+        }
+        const now = outlook(), other = me === v.schlagSeat ? trumpfOutlook(v.hand, n) : bestSchlag(v.hand, n).v;
+        const yes = other > now && (memo.swap = (memo.swap || 0) + 1) <= 2;
+        return { type: yes ? 'accept' : 'decline' };
+      }
+      if (me !== v.schlagSeat && (me !== v.trumpfSeat || v.looked)) return null;
+      if (!memo.offered && v.offers.includes('schoenere') && outlook() < weak && chance(0.7)) {
+        memo.offered = true;
+        return { type: 'offer', offer: 'schoenere' };
+      }
+      if (me === v.trumpfSeat) return { type: 'looked' };
+      return v.looked ? { type: 'schlag', card: bestSchlag(v.hand, n).c } : null;
+    }
+    case 'trumpf': return mine ? { type: 'trumpf', card: bestTrumpf(v.hand, v.schlag, n).c } : null;
+    case 'gestrichen':
+      if (v.deciding !== team || partnerHuman) return null;
+      // Beim Gehen gewinnt der Gegner die Partie, wenn er selbst schon bei 13 steht
+      return { type: 'decide', play: margin() > -0.75 || v.score[1 - team] >= v.rules.gestrichenFrom };
+    case 'play':
+      if (v.bid) {
+        if (v.bid.team === team || partnerHuman) return null;
+        return { type: margin() > -0.55 || v.score[1 - team] + v.value >= v.rules.target ? 'hold' : 'fold' };
+      }
+      if (!mine) return null;
+      if (v.canRaise && memo.asked !== v.trickNo) {
+        memo.asked = v.trickNo;
+        if (v.value < 6 && margin() > 0.45 && chance(0.6)) return { type: 'raise' };
+      }
+      return { type: 'play', card: choosePlay(v, intel) };
+    case 'roundEnd':
+    case 'gameEnd': return v.ready.includes(me) ? null : { type: 'ready' };
+    default: return null;
+  }
+}
+
+module.exports = { decide, NAMES };

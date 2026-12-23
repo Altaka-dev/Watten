@@ -1,0 +1,10 @@
+{
+  "name": "bayerisches-watten",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bayerisches Watten zu viert im Browser",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.23.4" }
+}

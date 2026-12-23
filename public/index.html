@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a0e06">
+<title>Watten</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><path d='M20 37C12 28 3 22 3 13 3 7 7 3 12 3c4 0 7 3 8 6 1-3 4-6 8-6 5 0 9 4 9 10 0 9-9 15-17 24z' fill='%23c22a23'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home" class="screen">
+  <div class="hero"><div class="fan" id="fan" aria-hidden="true"></div>
+  <h1>Watten</h1>
+  <p class="lead">Zu zweit oder zu viert, bis fünfzehn.</p></div>
+  <div class="sheet">
+  <button id="btn-resume" class="btn primary wide" hidden></button>
+  <form id="form-home" autocomplete="off">
+    <label for="in-name">Dein Name</label>
+    <input id="in-name" maxlength="16" required placeholder="Zum Beispiel Vroni">
+    <button type="submit" id="btn-create" class="btn primary wide" value="create">Neuen Tisch aufmachen</button>
+    <div class="or">oder an einen Tisch dazusetzen</div>
+    <label for="in-code">Einladungscode</label>
+    <div class="row"><input id="in-code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" spellcheck="false">
+    <button type="submit" id="btn-join" class="btn" value="join">Beitreten</button></div>
+  </form>
+  <p id="home-msg" class="msg" role="alert"></p>
+  </div>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <div class="lcol">
+  <h2>Euer Tisch</h2>
+  <div class="codebox"><span>Einladungscode</span><strong id="lobby-code"></strong>
+    <button id="btn-copy" class="btn">Einladungslink kopieren</button></div>
+  <div class="lobbytable"><div class="ring"></div><div id="lobby-seats"></div></div>
+  <button id="btn-bot" class="btn botbtn">Bot dazusetzen</button>
+  <p class="hint" id="lobby-hint"></p>
+  </div>
+  <div class="lcol">
+  <div class="setting" id="mode" role="group" aria-label="Spielerzahl"><button class="btn" data-n="4">Zu viert</button><button class="btn" data-n="2">Zu zweit</button></div>
+  <div class="setting" role="group" aria-labelledby="bm-label">
+    <div><strong id="bm-label"></strong><span id="bm-note"></span></div>
+    <div class="stepper" id="bm-ctl"><button id="bm-minus" class="btn" aria-label="Ein Bummerl weniger">−</button><button id="bm-plus" class="btn" aria-label="Ein Bummerl mehr">+</button><button id="bm-endless" class="btn">Endlos</button></div>
+  </div>
+  <button id="btn-start" class="btn primary wide">Spiel starten</button>
+  <p id="lobby-msg" class="msg"></p>
+  <button id="btn-lobby-stats" class="btn quiet">Statistik</button>
+  <button id="btn-lobby-leave" class="btn quiet">Tisch verlassen</button>
+  </div>
+</main>
+
+<main id="game" hidden>
+  <section class="score" id="score" aria-label="Spielstand"></section>
+  <section class="ansage" id="ansage" aria-label="Ansage"></section>
+
+  <div class="table">
+    <div class="seat s1" id="seat1"></div>
+    <div class="seat s2" id="seat2"></div>
+    <div class="seat s3" id="seat3"></div>
+    <div class="center" id="center">
+      <div class="pile" id="pile"></div>
+      <div class="slot p0"></div><div class="slot p1"></div><div class="slot p2"></div><div class="slot p3"></div>
+    </div>
+  </div>
+  <section class="bottom">
+    <p id="status" class="status" aria-live="polite"></p>
+    <div id="panel" class="panel"></div>
+    <div class="hand" id="hand"></div>
+    <div class="me"><div class="seat s0" id="seat0"></div><div class="krits" id="krits" role="group" aria-label="Kritische deuten"></div></div>
+    <div class="tools"><button id="btn-emote" class="tool" aria-label="Emote schicken" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3c5.5 0 10 3.600 10 8s-4.500 8-10 8c-1 0-2-.1-3-.4L4 21l1.200-4.200C3.200 15.300 2 13.200 2 11c0-4.400 4.500-8 10-8z"/><path d="M8 10v.1M16 10v.1M8.500 13.500c2 2 5 2 7 0"/></svg></button><button id="btn-menu" class="tool" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+    <div id="emotes" class="emotes" hidden></div>
+  </section>
+</main>
+
+<div id="fx" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+<div id="notice" role="status"></div>
+<div id="moment" popover="manual" aria-hidden="true"></div>
+<div id="offline" hidden>Verbindung unterbrochen. Ich verbinde dich wieder …</div>
+
+<dialog id="dlg-round"></dialog>
+<dialog id="dlg-claim"></dialog>
+<dialog id="dlg-stats"></dialog>
+<dialog id="dlg-avatar"><h2>Wer willst du sein?</h2><div id="avatars" class="avatars"></div><form method="dialog"><button class="btn">Schließen</button></form></dialog>
+<dialog id="dlg-menu">
+  <h2>Menü</h2>
+  <label for="vol">Lautstärke</label>
+  <div class="row volrow"><input type="range" id="vol" min="0" max="100"><button id="btn-mute" class="btn"></button></div>
+  <div class="stack"><button id="btn-emute" class="btn"></button><button id="btn-stats" class="btn">Statistik</button><button id="btn-rules" class="btn">Regeln</button><button id="btn-leave" class="btn">Tisch verlassen</button></div>
+  <form method="dialog"><button class="btn primary wide">Weiterspielen</button></form>
+</dialog>
+<dialog id="dlg-rules">
+  <h2>So wird gewattet</h2>
+  <p><b>Stärke der Karten:</b> Max (Herz-König), Bell (Schellen-Siebener), Spitz (Eichel-Siebener), dann der Haubi (Schlag in der Trumpffarbe), die übrigen Schläge, die Trümpfe und zuletzt die ausgespielte Farbe. Bei gleichen Schlägen gewinnt der zuerst gespielte.</p>
+  <p><b>Abheben:</b> Rechts vom Geber wird abgehoben. Liegt unten eine Kritische, darfst du sie nehmen; dann schaut der Geber, und so weiter. Findet einer keine Kritische, wird ausgeteilt.</p>
+  <p><b>Ansage:</b> Links vom Geber wird der Schlag angesagt, der Geber sagt den Trumpf. Ansagen kannst du nur, was du auf der Hand hast: Tippe auf die Karte.</p>
+  <p><b>Schlagtausch und Schönere:</b> Vor der Ansage können die zwei Ansager einander anbieten, Schlag und Trumpf zu tauschen oder sich beide fünf neue Karten geben zu lassen. Das geht beliebig oft, bis einer ablehnt.</p>
+  <p><b>Trumpf-Oder:</b> Eröffnet der Haubi den ersten Stich, müssen alle anderen Trumpf oder eine Kritische spielen. Wer beides nicht hat, spielt, was er will. Sonst gilt freie Kartenwahl.</p>
+  <p><b>Runde:</b> Drei Stiche gewinnen, das zählt 2 Punkte. Wer bietet, erhöht um einen Punkt. Die Gegner halten oder gehen. Danach dürfen nur sie weiter erhöhen.</p>
+  <p><b>Gestrichen:</b> Ab 13 Punkten entscheidet das Team nach der Ansage, ob es spielt. Geht es, bekommen die Gegner 2 Punkte. Spielt es, zählt die Runde 3, und es wird nicht geboten.</p>
+  <p><b>Hinschmeißen:</b> Wer schlechte Karten hat, kann jederzeit hinschmeißen. Die Gegner gewinnen die Runde und bekommen den aktuellen Rundenwert.</p>
+  <p><b>Deuten:</b> Rechte Schulter (die mit der goldenen Klappe): Ich habe den Haubi. Linke Schulter ein- bis dreimal: so viele weitere Schläge. Kussmund: Max. Rechtes Auge: Bell. Linkes Auge: Spitz. Tippe dazu auf die Schultern deiner Figur oder auf die drei Knöpfe daneben. Alle sehen es, und bluffen ist erlaubt.</p>
+  <p><b>Zu zweit:</b> Gleiche Regeln, nur eins gegen eins: Der eine gibt und sagt den Trumpf, der andere hebt ab, sagt den Schlag und spielt aus.</p>
+  <p><b>Bummerl:</b> Wer eine Partie bis 15 verliert, bekommt ein Bummerl, und es geht bei null weiter. Wer zuerst die eingestellte Zahl an Bummerln hat, hat das Spiel verloren.</p>
+  <form method="dialog"><button class="btn primary">Schließen</button></form>
+</dialog>
+
+<script src="zeichen.js"></script>
+<script src="cards.js"></script>
+<script src="figuren.js"></script>
+<script src="klang.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

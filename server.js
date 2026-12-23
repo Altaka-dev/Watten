@@ -1,0 +1,602 @@
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+const { Game, RuleError, RULES } = require('./engine');
+const Bots = require('./bots');
+const Z = require('./public/zeichen');
+const Stats = require('./stats');
+
+const PORT = process.env.PORT || 3000;
+const PUBLIC = path.join(__dirname, 'public');
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // ohne I und O
+const LOBBY_GRACE = 60_000;       // so lange bleibt ein Platz in der Lobby reserviert
+const BOT_TAKEOVER = Number(process.env.BOT_TAKEOVER_MS) || 20_000; // danach spielt ein Bot für den, der weg ist
+const ROOM_TTL = 2 * 3600_000;    // leere Räume nach 2 Stunden löschen
+
+/* ---------- Dateien ausliefern ---------- */
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8',
+};
+
+const server = http.createServer((req, res) => {
+  let p;
+  try { p = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400).end(); return; }
+  if (p === '/healthz') { res.writeHead(200).end('ok'); return; }
+  if (p === '/') p = '/index.html';
+  const file = path.normalize(path.join(PUBLIC, p));
+  if (!file.startsWith(PUBLIC + path.sep) || p.includes('\0')) { res.writeHead(404).end(); return; }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404).end('Nicht gefunden'); return; }
+    const ext = path.extname(file);
+    res.writeHead(200, {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Cache-Control': ext === '.woff2' ? 'public, max-age=31536000' : ext === '.webp' ? 'public, max-age=86400' : 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(data);
+  });
+});
+
+/* ---------- Räume ---------- */
+
+const rooms = new Map();
+class UserError extends Error {}
+
+/** Spielt hier gerade ein Bot? Entweder ein echter oder die Vertretung für jemanden ohne Verbindung. */
+const isBot = (s) => !!s && (s.bot || s.standin);
+
+const cleanName = (n) => {
+  const s = String(n ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  if (!s) throw new UserError('Gib bitte einen Namen ein.');
+  return s;
+};
+const newToken = () => crypto.randomBytes(24).toString('base64url');
+
+class Room {
+  constructor() {
+    do {
+      this.code = Array.from({ length: 5 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
+    } while (rooms.has(this.code));
+    this.seats = [null, null, null, null]; // { name, token, ws, dropTimer } oder { name, bot, memo }
+    this.host = null;                      // Token des Gastgebers
+    this.game = null;
+    this.timer = null;
+    this.timerFor = null;
+    this.botTimer = null;
+    this.bummerl = RULES.bummerl;          // 0: endlos
+    this.votes = new Set();                // Plätze, die einer Revanche zugestimmt haben
+    this.claims = new Map();               // Wiederbeitritt von einem neuen Gerät
+    this.emptySince = Date.now();
+    rooms.set(this.code, this);
+  }
+
+  seatOf(ws) { return this.seats.findIndex((s) => s && s.ws === ws); }
+
+  attach(ws, seat) {
+    const p = this.seats[seat];
+    if (p.ws && p.ws !== ws) {
+      const old = p.ws;
+      old.room = null;
+      send(old, { type: 'replaced' });
+      old.close();
+    }
+    clearTimeout(p.dropTimer);
+    clearTimeout(p.awayTimer);
+    const wasAway = this.game && !p.ws;
+    p.ws = ws;
+    p.standin = false;
+    ws.room = this;
+    send(ws, { type: 'joined', code: this.code, token: p.token });
+    if (wasAway) this.notice('back', p.name, ws);
+  }
+
+  sendAll(msg, except) { for (const s of this.seats) if (s && s.ws && s.ws !== except) send(s.ws, msg); }
+  notice(kind, name, except) { this.sendAll({ type: 'notice', kind, name }, except); }
+
+  /** Mitten im Spiel ohne Verbindung: Nach 20 Sekunden übernimmt ein Bot, bis der Spieler zurück ist. */
+  startAway(p) {
+    this.notice('away', p.name);
+    clearTimeout(p.awayTimer);
+    p.awayTimer = setTimeout(() => {
+      if (!this.game || p.ws || !this.seats.includes(p)) return;
+      p.standin = true;
+      p.memo = p.memo || {};
+      if (this.host === p.token) {
+        const next = this.seats.find((s) => s && s.ws);
+        if (next) this.host = next.token;
+      }
+      this.notice('bot', p.name);
+      if (!this.checkVotes()) { this.broadcast(); this.scheduleBots(); }
+    }, BOT_TAKEOVER);
+    p.awayTimer.unref?.();
+  }
+
+  /** Jede Figur gibt es am Tisch nur einmal. Menschen gehen vor: Hat ein Bot die Wunschfigur, bekommt er eine andere. */
+  giveAvatar(seat, wish) {
+    const s = this.seats[seat], other = (id) => this.seats.find((x, i) => x && i !== seat && x.avatar === id);
+    const known = Z.AVATARE.some((a) => a.id === wish), owner = known && other(wish);
+    if (known && (!owner || owner.bot)) {
+      s.avatar = wish;
+      if (owner) { owner.avatar = null; this.giveAvatar(this.seats.indexOf(owner)); }
+      return true;
+    }
+    if (!s.avatar) {
+      const free = Z.AVATARE.filter((a) => !this.seats.some((x) => x && x.avatar === a.id));
+      s.avatar = free[crypto.randomInt(free.length)].id;
+    }
+    return false;
+  }
+
+  setAvatar(ws, id) {
+    const seat = this.seatOf(ws);
+    if (this.game || seat < 0) return;
+    if (!this.giveAvatar(seat, id)) throw new UserError('Diese Figur hat schon jemand am Tisch.');
+    this.broadcast();
+  }
+
+  addPlayer(ws, name, avatar) {
+    let seat = this.seats.indexOf(null);
+    if (seat < 0) seat = this.seats.findLastIndex((s) => s.bot); // Menschen gehen vor
+    if (seat < 0) throw new UserError(`An diesem Tisch sitzen schon ${this.size === 2 ? 'zwei' : 'vier'} Spieler.`);
+    this.seats[seat] = { name, token: newToken(), ws: null, dropTimer: null };
+    if (!this.host) this.host = this.seats[seat].token;
+    this.giveAvatar(seat, avatar);
+    this.attach(ws, seat);
+    this.broadcast();
+  }
+
+  get size() { return this.seats.length; }
+
+  isHost(ws) { const s = this.seats[this.seatOf(ws)]; return !!s && s.token === this.host; }
+
+  addBot(ws) {
+    if (this.game) return;
+    if (!this.isHost(ws)) throw new UserError('Bots setzt der Gastgeber dazu.');
+    const seat = this.seats.indexOf(null);
+    if (seat < 0) return;
+    const name = Bots.NAMES.find((n) => !this.seats.some((s) => s && s.name === n));
+    this.seats[seat] = { name, bot: true, ws: null, memo: {} };
+    this.giveAvatar(seat);
+    this.broadcast();
+  }
+
+  removeBot(ws, seat) {
+    if (this.game || !this.isHost(ws) || !this.seats[seat]?.bot) return;
+    this.seats[seat] = null;
+    this.broadcast();
+  }
+
+  setSize(ws, n) {
+    if (this.game || (n !== 2 && n !== 4) || n === this.size) return;
+    if (!this.isHost(ws)) throw new UserError('Das stellt der Gastgeber ein.');
+    if (n === 4) this.seats.push(null, null);
+    else {
+      const people = this.seats.filter((s) => s && !s.bot);
+      if (people.length > 2) throw new UserError('Zu zweit geht nur, wenn höchstens zwei Leute am Tisch sitzen.');
+      const bots = this.seats.filter((s) => s && s.bot);
+      this.seats = [...people, ...bots, null, null].slice(0, 2);
+    }
+    this.broadcast();
+  }
+
+  join(ws, name, avatar) {
+    const same = this.seats.findIndex((s) => s && s.name.toLowerCase() === name.toLowerCase());
+    if (!this.game) {
+      if (same >= 0) {
+        if (this.seats[same].ws || this.seats[same].bot) throw new UserError('Diesen Namen hat hier schon jemand.');
+        this.seats[same].token = this.rotate(this.seats[same].token);
+        this.attach(ws, same);
+        return this.broadcast();
+      }
+      return this.addPlayer(ws, name, avatar);
+    }
+    if (same < 0) throw new UserError('Die Partie läuft schon. Zum Wiedereinsteigen gib genau den Namen ein, mit dem du gespielt hast.');
+    if (this.seats[same].bot) throw new UserError('Das ist ein Bot.');
+    if (this.seats[same].ws) throw new UserError('Dieser Spieler ist noch verbunden.');
+    // Neues Gerät ohne Schlüssel: Der Partner muss bestätigen, sonst könnte jemand fremde Karten sehen.
+    // Ohne menschlichen Partner bestätigt ein anderer Mitspieler. Ist sonst nur mit Bots besetzt, geht es direkt weiter.
+    if (!this.seats.some((s, i) => s && !s.bot && i !== same)) {
+      this.seats[same].token = this.rotate(this.seats[same].token);
+      this.attach(ws, same);
+      return this.broadcast();
+    }
+    const id = newToken();
+    this.claims.set(id, { ws, seat: same, name: this.seats[same].name });
+    ws.claim = { room: this, id };
+    send(ws, { type: 'claimWait', partner: this.seats.filter((s, i) => this.mayConfirm(i, same)).map((s) => s.name).join(' oder ') });
+    this.broadcast();
+  }
+
+  mayConfirm(seat, claimed) {
+    if (seat === claimed || seat < 0 || !this.seats[seat] || this.seats[seat].bot) return false;
+    const partner = this.size === 4 ? (claimed + 2) % 4 : null;
+    if (partner !== null && !this.seats[partner].bot) return seat === partner;
+    return true;
+  }
+
+  rotate(old) {
+    const t = newToken();
+    if (this.host === old) this.host = t;
+    return t;
+  }
+
+  answerClaim(seat, id, ok) {
+    const c = this.claims.get(id);
+    if (!c || !this.mayConfirm(seat, c.seat)) return;
+    this.claims.delete(id);
+    c.ws.claim = null;
+    if (!ok) send(c.ws, { type: 'error', message: 'Der Wiedereinstieg wurde abgelehnt.', home: true });
+    else if (this.seats[c.seat].ws) send(c.ws, { type: 'error', message: 'Dieser Spieler ist wieder verbunden.', home: true });
+    else {
+      this.seats[c.seat].token = this.rotate(this.seats[c.seat].token);
+      this.attach(c.ws, c.seat);
+    }
+    this.broadcast();
+  }
+
+  resume(ws, token) {
+    const seat = this.seats.findIndex((s) => s && s.token === token);
+    if (seat < 0) throw new UserError('Dein Platz in diesem Raum ist nicht mehr reserviert.');
+    this.attach(ws, seat);
+    this.broadcast();
+    this.scheduleBots();
+  }
+
+  dropped(ws) {
+    const seat = this.seatOf(ws);
+    if (seat < 0) return;
+    const p = this.seats[seat];
+    p.ws = null;
+    if (this.game) this.startAway(p);
+    else p.dropTimer = setTimeout(() => this.remove(seat, p), LOBBY_GRACE);
+    if (!this.seats.some((s) => s && s.ws)) this.emptySince = Date.now();
+    this.broadcast();
+    this.scheduleBots();
+  }
+
+  remove(seat, p) {
+    const i = this.seats[seat] === p ? seat : this.seats.indexOf(p);
+    if (i < 0 || this.game) return;
+    clearTimeout(p.dropTimer);
+    this.seats[i] = null;
+    if (this.host === p.token) {
+      const next = this.seats.find((s) => s && s.ws) || this.seats.find((s) => s && !s.bot);
+      this.host = next ? next.token : null;
+    }
+    this.broadcast();
+  }
+
+  leave(ws) {
+    const seat = this.seatOf(ws);
+    ws.room = null;
+    if (seat < 0) return;
+    const p = this.seats[seat];
+    p.ws = null;
+    if (!this.game) this.remove(seat, p);
+    else { this.startAway(p); this.broadcast(); this.scheduleBots(); }
+    if (!this.seats.some((s) => s && s.ws)) this.emptySince = Date.now();
+  }
+
+  moveTo(ws, to) {
+    if (this.game) return;
+    const from = this.seatOf(ws);
+    if (from < 0 || !Number.isInteger(to) || to < 0 || to >= this.size || from === to) return;
+    [this.seats[from], this.seats[to]] = [this.seats[to], this.seats[from]];
+    this.broadcast();
+  }
+
+  start(ws) {
+    if (this.game) return;
+    const seat = this.seatOf(ws);
+    if (seat < 0 || this.seats[seat].token !== this.host) throw new UserError('Nur der Gastgeber kann starten.');
+    if (!this.seats.every((s) => s && (s.bot || s.ws))) throw new UserError('Es sind noch nicht alle Plätze besetzt.');
+    this.game = new Game({ players: this.size, bummerl: this.bummerl });
+    this.afterAction();
+  }
+
+  /** Revanche: gleiche Leute, gleiche Plätze. Startet, wenn alle zugestimmt haben; Bots sind immer dabei. */
+  rematch(ws) {
+    if (!this.game || this.game.phase !== 'gameOver') return;
+    this.votes.add(this.seatOf(ws));
+    if (!this.checkVotes()) this.broadcast();
+  }
+
+  checkVotes() {
+    if (!this.game || this.game.phase !== 'gameOver' || !this.votes.size) return false;
+    if (!this.seats.every((s, i) => isBot(s) || this.votes.has(i))) return false;
+    this.votes.clear();
+    this.game = new Game({ players: this.size, bummerl: this.bummerl, dealer: (this.game.dealer + 1) % this.size });
+    this.afterAction();
+    return true;
+  }
+
+  setBummerl(ws, n) {
+    const seat = this.seatOf(ws);
+    if (this.game || seat < 0) return;
+    if (this.seats[seat].token !== this.host) throw new UserError('Das stellt der Gastgeber ein.');
+    if (!Number.isInteger(n) || n < 0 || n > RULES.maxBummerl) return;
+    this.bummerl = n;
+    this.broadcast();
+  }
+
+  /** Nach dem Spiel darf jeder zurück in die Lobby, zwischen zwei Partien nur der Gastgeber. */
+  toLobby(ws) {
+    const seat = this.seatOf(ws);
+    if (!this.game || seat < 0) return;
+    const ok = this.game.phase === 'gameOver' || (this.game.phase === 'gameEnd' && this.seats[seat].token === this.host);
+    if (!ok) return;
+    clearTimeout(this.timer);
+    this.timerFor = null;
+    clearTimeout(this.botTimer);
+    this.game = null;
+    this.votes.clear();
+    for (const [i, p] of this.seats.entries()) {
+      if (p) { p.standin = false; clearTimeout(p.awayTimer); clearTimeout(p.signTimer); p.signs = []; }
+      if (p && !p.ws && !p.bot) p.dropTimer = setTimeout(() => this.remove(i, p), LOBBY_GRACE);
+    }
+    this.broadcast();
+  }
+
+  act(ws, action) {
+    const seat = this.seatOf(ws);
+    if (!this.game || seat < 0) return;
+    this.game.act(seat, action);
+    this.afterAction();
+  }
+
+  afterAction() {
+    const events = this.game.takeEvents();
+    this.count(events);
+    this.updateIntel(events);
+    this.broadcast(events);
+    this.scheduleBots(events);
+    this.planBotSigns(events);
+    if (this.game.timer === this.timerFor) return; // Uhr läuft unverändert weiter
+    clearTimeout(this.timer);
+    this.timerFor = this.game.timer;
+    if (this.game.timer) {
+      const g = this.game;
+      this.timer = setTimeout(() => {
+        if (this.game !== g) return;
+        g.tick();
+        this.afterAction();
+      }, g.timer.ms);
+      this.timer.unref?.();
+    }
+  }
+
+  count(events) {
+    for (const e of events) {
+      if (e.t === 'trick' && !this.seats[e.seat].bot) Stats.trick(this.seats[e.seat].name);
+      if (e.t === 'partie') this.seats.forEach((s, i) => { if (!s.bot) Stats.game(s.name, i % 2 === e.team); });
+    }
+  }
+
+  /* ---------- Deuten: Der Server prüft nur Zeitpunkt und Pause, nie ob ein Zeichen stimmt. ---------- */
+
+  sign(seat, m) {
+    const g = this.game, s = this.seats[seat];
+    if (!g || !s || this.size !== 4 || Date.now() < (s.signUntil || 0)) return false;
+    const krit = typeof m.krit === 'string' && Object.hasOwn(Z.KRITISCHE_ZEICHEN, m.krit) ? m.krit : null;
+    const right = !krit && m.right === true;
+    const left = !krit && Number.isInteger(m.left) ? Math.max(0, Math.min(Z.MAX_LINKS, m.left)) : 0;
+    const count = krit ? 1 : left + (right ? 1 : 0);
+    if (!count) return false;
+    if (krit ? !g.hands[seat].length || ['roundEnd', 'gameEnd', 'gameOver'].includes(g.phase)
+      : !['gestrichen', 'play', 'trickEnd'].includes(g.phase)) return false;
+    s.signUntil = Date.now() + count * Z.DAUER + Z.PAUSE;
+    this.sendAll({ type: 'sign', seat, right, left, krit });
+    // Bots schauen zu: beim Partner immer, bei Gegnern nur manchmal
+    this.seats.forEach((b, i) => {
+      if (i === seat || !isBot(b)) return;
+      if (i % 2 !== seat % 2 && Math.random() >= Z.GEGNER_MERKEN) return;
+      const k = ((b.intel ??= {})[seat] ??= { haubi: false, schlaege: 0, krit: [] });
+      if (krit) { if (!k.krit.includes(krit)) k.krit.push(krit); } else { if (right) k.haubi = true; if (left) k.schlaege = left; }
+    });
+    return true;
+  }
+
+  /** Was Bots sich gemerkt haben, verfällt mit neuen Karten und mit jeder ausgespielten Karte. */
+  updateIntel(events) {
+    const g = this.game;
+    for (const e of events) for (const b of this.seats) {
+      if (e.t === 'shuffle') { b.intel = {}; b.signs = []; clearTimeout(b.signTimer); }
+      if (!b.intel) continue;
+      if (e.t === 'schoenere') for (const p of e.packets) delete b.intel[p.seat];
+      const k = e.t === 'play' && b.intel[e.seat];
+      if (!k) continue;
+      const sign = Object.keys(Z.KRITISCHE_ZEICHEN).find((x) => Z.KRITISCHE_ZEICHEN[x].karte === e.card);
+      if (sign) k.krit = k.krit.filter((x) => x !== sign);
+      else if (e.card === g.trumpf + g.schlag) k.haubi = false;
+      else if (e.card[1] === g.schlag) k.schlaege = Math.max(0, k.schlaege - 1);
+    }
+  }
+
+  /** Bots deuten ihrem Partner nach dem Austeilen die Kritischen und nach der Ansage Haubi und Schläge. */
+  planBotSigns(events) {
+    if (this.size !== 4 || !this.game) return;
+    for (const [i, s] of this.seats.entries()) {
+      if (!isBot(s)) continue;
+      for (const e of events) {
+        const fresh = e.t === 'deal' || (e.t === 'schoenere' && e.packets.some((p) => p.seat === i));
+        if (fresh) s.signs = Object.keys(Z.KRITISCHE_ZEICHEN).filter(() => Math.random() < 0.8);
+        if (e.t === 'trumpf' && Math.random() < 0.85) (s.signs ??= []).push('schultern');
+        if (fresh || e.t === 'trumpf') this.nextBotSign(i, this.busyUntil - Date.now() + 700 + crypto.randomInt(1800));
+      }
+    }
+  }
+
+  nextBotSign(seat, wait) {
+    const s = this.seats[seat], g = this.game;
+    clearTimeout(s.signTimer);
+    s.signTimer = setTimeout(() => {
+      if (this.game !== g || !isBot(s) || !s.signs?.length || !this.seats.some((x) => x && x.ws)) return;
+      const rest = (s.signUntil || 0) - Date.now();
+      if (rest > 0) return this.nextBotSign(seat, rest + 200);
+      const next = s.signs.shift(), hand = g.hands[seat];
+      const krit = Z.KRITISCHE_ZEICHEN[next];
+      if (krit) { if (hand.includes(krit.karte)) this.sign(seat, { krit: next }); }
+      else {
+        const free = hand.filter((c) => !Object.values(Z.KRITISCHE_ZEICHEN).some((k) => k.karte === c) && c[1] === g.schlag);
+        this.sign(seat, { right: free.includes(g.trumpf + g.schlag), left: free.filter((c) => c[0] !== g.trumpf).length });
+      }
+      if (s.signs.length) this.nextBotSign(seat, Math.max(0, (s.signUntil || 0) - Date.now()) + 300 + crypto.randomInt(900));
+    }, Math.max(0, wait));
+    s.signTimer.unref?.();
+  }
+
+  emote(seat, n) {
+    const s = this.seats[seat];
+    if (!this.game || !s || !Number.isInteger(n) || n < 0 || n >= Z.EMOTES.length || Date.now() < (s.emoteUntil || 0)) return;
+    s.emoteUntil = Date.now() + Z.EMOTE_DAUER + Z.EMOTE_PAUSE;
+    this.sendAll({ type: 'emote', seat, n });
+  }
+
+  /** Der nächste Bot mit etwas zu tun handelt nach einer Denkpause, die auch die Animationen abwartet. */
+  scheduleBots(events = []) {
+    if (!this.game) return;
+    const now = Date.now();
+    const anim = { shuffle: 1500, cut: 700, peekEnd: 1100, deal: this.size === 2 ? 1800 : 3000, schoenere: 3200, collect: 500, offer: 500, answer: 700, schlag: 500, trumpf: 600, play: 400 };
+    const busy = events.reduce((x, e) => x + (anim[e.t] || 0), 0);
+    this.busyUntil = Math.max(this.busyUntil || 0, now) + busy;
+    clearTimeout(this.botTimer);
+    if (!this.seats.some(isBot) || !this.seats.some((s) => s && s.ws)) return; // ohne Menschen Pause
+    const think = ['roundEnd', 'gameEnd'].includes(this.game.phase) ? 300 : 700 + crypto.randomInt(700);
+    this.botTimer = setTimeout(() => this.runBot(), this.busyUntil - now + think);
+  }
+
+  runBot() {
+    const g = this.game;
+    if (!g) return;
+    for (const [i, s] of this.seats.entries()) {
+      if (!isBot(s)) continue;
+      const partner = this.size === 4 ? this.seats[(i + 2) % 4] : null;
+      const action = Bots.decide(g.view(i), { partnerHuman: !!(partner && partner.ws), memo: (s.memo ??= {}), intel: s.intel });
+      if (!action) continue;
+      try { g.act(i, action); } catch (e) { console.error('Bot', action, e.message); continue; }
+      return this.afterAction();
+    }
+  }
+
+  broadcast(events = []) {
+    this.seats.forEach((p, i) => {
+      if (!p || !p.ws) return;
+      send(p.ws, {
+        type: 'state', code: this.code, size: this.size, bummerl: this.bummerl, maxBummerl: RULES.maxBummerl, seat: i, host: p.token === this.host,
+        players: this.seats.map((s) => s && { name: s.name, online: !!s.bot || !!s.ws, avatar: s.avatar, bot: !!s.bot, standin: !!s.standin, host: !s.bot && s.token === this.host }),
+        claims: [...this.claims].filter(([, c]) => this.mayConfirm(i, c.seat)).map(([id, c]) => ({ id, name: c.name })),
+        votes: [...this.votes],
+        game: this.game ? this.game.view(i) : null,
+        events,
+      });
+    });
+  }
+
+  destroy() {
+    clearTimeout(this.timer);
+    clearTimeout(this.botTimer);
+    this.seats.forEach((s) => { if (s) for (const t of [s.dropTimer, s.awayTimer, s.signTimer]) clearTimeout(t); });
+    rooms.delete(this.code);
+  }
+}
+
+/* ---------- Verbindungen ---------- */
+
+function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+function findRoom(ws, code) {
+  const room = rooms.get(String(code ?? '').trim().toUpperCase());
+  if (!room) {
+    ws.misses = (ws.misses || 0) + 1;
+    if (ws.misses > 15) ws.close();
+    throw new UserError('Diesen Raum gibt es nicht. Prüf den Code noch einmal.');
+  }
+  return room;
+}
+
+function dropClaim(ws) {
+  if (!ws.claim) return;
+  const { room, id } = ws.claim;
+  ws.claim = null;
+  room.claims.delete(id);
+  room.broadcast();
+}
+
+function handle(ws, m) {
+  const fresh = ['create', 'join', 'resume'].includes(m.type);
+  if (fresh) { dropClaim(ws); if (ws.room) ws.room.leave(ws); }
+  const room = ws.room;
+  switch (m.type) {
+    case 'ping': return send(ws, { type: 'pong' });
+    case 'create': {
+      const name = cleanName(m.name);
+      if (rooms.size >= 500) throw new UserError('Gerade sind zu viele Räume offen. Versuch es später noch einmal.');
+      return new Room().addPlayer(ws, name, m.avatar);
+    }
+    case 'join': { const name = cleanName(m.name); return findRoom(ws, m.code).join(ws, name, m.avatar); }
+    case 'resume': return findRoom(ws, m.code).resume(ws, String(m.token));
+    case 'cancelClaim': return dropClaim(ws);
+  }
+  if (!room) return;
+  switch (m.type) {
+    case 'seat': return room.moveTo(ws, m.seat);
+    case 'start': return room.start(ws);
+    case 'act': return room.act(ws, m.action);
+    case 'rematch': return room.rematch(ws);
+    case 'sign': return void room.sign(room.seatOf(ws), m);
+    case 'emote': return room.emote(room.seatOf(ws), m.n);
+    case 'stats': return send(ws, { type: 'stats', durable: Stats.durable, list: room.seats.filter((s) => s && !s.bot).map((s) => Stats.get(s.name)) });
+    case 'toLobby': return room.toLobby(ws);
+    case 'avatar': return room.setAvatar(ws, m.id);
+    case 'addBot': return room.addBot(ws);
+    case 'removeBot': return room.removeBot(ws, m.seat);
+    case 'size': return room.setSize(ws, m.n);
+    case 'bummerl': return room.setBummerl(ws, m.n);
+    case 'claim': return room.answerClaim(room.seatOf(ws), m.id, m.ok === true);
+    case 'leave': return room.leave(ws);
+  }
+}
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+wss.on('connection', (ws) => {
+  ws.alive = true;
+  ws.budget = 40;
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('error', () => {});
+  ws.on('message', (raw) => {
+    ws.alive = true;
+    if (ws.budget-- <= 0) return;
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+    try { handle(ws, m); } catch (e) {
+      if (e instanceof RuleError || e instanceof UserError) {
+        send(ws, { type: 'error', message: e.message, home: m.type === 'resume' || m.type === 'join' || m.type === 'create' });
+      } else console.error(e);
+    }
+  });
+  ws.on('close', () => { dropClaim(ws); if (ws.room) ws.room.dropped(ws); });
+});
+
+setInterval(() => { for (const ws of wss.clients) ws.budget = Math.min(40, ws.budget + 10); }, 1000).unref();
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.alive) { ws.terminate(); continue; }
+    ws.alive = false;
+    ws.ping();
+  }
+}, 15_000).unref();
+setInterval(() => {
+  for (const r of rooms.values()) {
+    if (!r.seats.some((s) => s && s.ws) && Date.now() - r.emptySince > ROOM_TTL) r.destroy();
+  }
+}, 60_000).unref();
+
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { Stats.flush(); process.exit(0); });
+
+server.listen(PORT, () => console.log(`Watten läuft auf http://localhost:${PORT}`));
