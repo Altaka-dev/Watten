@@ -29,10 +29,9 @@ async function drive(cs, stop, ms = 60000) {
       const g = c.s?.game; if (!g || c.ws.readyState !== 1) continue;
       const a = (x) => c.send({ type: 'act', action: x }), me = c.s.seat, mine = g.turn === me;
       if (g.phase === 'cut' && mine) a({ type: 'skipCut' });
-      else if (g.phase === 'schlag' && g.offer?.to === me) a({ type: 'decline' });
-      else if (g.phase === 'schlag' && g.trumpfSeat === me && !g.looked && !g.offer) a({ type: 'looked' });
-      else if (g.phase === 'schlag' && mine && g.looked && !g.offer) a({ type: 'schlag', card: g.hand[0] });
-      else if (g.phase === 'trumpf' && mine) a({ type: 'trumpf', card: g.hand[0] });
+      else if (g.offer?.to === me) a({ type: 'decline' });
+      else if (g.phase === 'schlag' && mine && !g.offer) a({ type: 'schlag', card: g.hand[0] });
+      else if (g.phase === 'trumpf' && mine && !g.offer) a({ type: 'trumpf', card: g.hand[0] });
       else if (g.bid && g.bid.team !== me % 2) a({ type: 'hold' });
       else if (g.phase === 'gestrichen' && g.deciding === me % 2) a({ type: 'decide', play: true });
       else if (g.phase === 'play' && mine && g.legal.length) a({ type: 'play', card: g.legal[0] });

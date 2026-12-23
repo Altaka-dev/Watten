@@ -466,7 +466,7 @@ class Room {
     this.busyUntil = Math.max(this.busyUntil || 0, now) + busy;
     clearTimeout(this.botTimer);
     if (!this.seats.some(isBot) || !this.seats.some((s) => s && s.ws)) return; // ohne Menschen Pause
-    const think = ['roundEnd', 'gameEnd'].includes(this.game.phase) ? 300 : 700 + crypto.randomInt(700);
+    const think = ['roundEnd', 'gameEnd'].includes(this.game.phase) ? 300 : 700 + crypto.randomInt(700) + (this.game.phase === 'trumpf' ? 2500 : 0); // Zeit für ein Angebot nach dem Schlag
     this.botTimer = setTimeout(() => this.runBot(), this.busyUntil - now + think);
   }
 

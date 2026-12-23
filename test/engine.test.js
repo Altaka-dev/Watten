@@ -62,8 +62,6 @@ test('Rollen: rechts vom Geber hebt ab, links sagt Schlag, Geber sagt Trumpf, li
   g.act(1, { type: 'skipCut' });
   assert.equal(g.turn, 3);
   const c = g.hands[3][0];
-  assert.throws(() => g.act(3, { type: 'schlag', card: c }), RuleError); // Geber schaut noch
-  g.act(2, { type: 'looked' });
   assert.throws(() => g.act(3, { type: 'schlag', card: g.hands[2][0] }), RuleError);
   g.act(3, { type: 'schlag', card: c });
   assert.equal(g.schlag, c[1]);
@@ -161,10 +159,35 @@ test('Schlagtausch: beliebig oft, bis einer ablehnt; Ausspielen bleibt bei Vorha
   g.act(3, { type: 'offer', offer: 'tausch' });
   g.act(0, { type: 'decline' });
   assert.throws(() => g.act(0, { type: 'offer', offer: 'tausch' }), RuleError);
-  g.act(0, { type: 'looked' });
   g.act(3, { type: 'schlag', card: g.hands[3][0] });
   g.act(0, { type: 'trumpf', card: g.hands[0][0] });
   assert.equal(g.turn, 0);
+});
+
+test('Nach der Schlag-Ansage: Schlagtausch und Schönere gehen noch, der Schlag wird neu angesagt', () => {
+  for (const offer of ['tausch', 'schoenere']) for (const from of [0, 3]) {
+    const g = new Game({ dealer: 3 }), to = 3 - from;
+    g.act(2, { type: 'skipCut' });
+    g.act(0, { type: 'schlag', card: g.hands[0][0] });
+    g.act(from, { type: 'offer', offer });
+    assert.throws(() => g.act(3, { type: 'trumpf', card: g.hands[3][0] }), RuleError);
+    assert.throws(() => g.act(from, { type: 'accept' }), RuleError);
+    g.act(to, { type: 'accept' });
+    assert.equal(g.phase, 'schlag');
+    assert.equal(g.schlag, null);
+    assert.equal(g.turn, offer === 'tausch' ? 3 : 0);
+    const s = g.schlagSeat, t = g.trumpfSeat;
+    g.act(s, { type: 'schlag', card: g.hands[s][0] });
+    const said = g.schlag;
+    g.act(from, { type: 'offer', offer });
+    g.act(to, { type: 'decline' });
+    assert.equal(g.phase, 'trumpf'); // abgelehnt: Der Schlag bleibt
+    assert.equal(g.schlag, said);
+    assert.throws(() => g.act(to, { type: 'offer', offer }), RuleError);
+    g.act(t, { type: 'trumpf', card: g.hands[t][0] });
+    assert.throws(() => g.act(from, { type: 'offer', offer: offer === 'tausch' ? 'schoenere' : 'tausch' }), RuleError);
+    assert.equal(g.turn, 0); // Vorhand spielt weiter aus
+  }
 });
 
 test('Schönere: nur die zwei Ansager bekommen neue Karten', () => {
@@ -177,7 +200,6 @@ test('Schönere: nur die zwei Ansager bekommen neue Karten', () => {
   assert.deepEqual(g.hands[2], c);
   assert.deepEqual(g.hands.map((h) => h.length), [5, 5, 5, 5]);
   assert.equal(new Set([...g.deck, ...g.hands.flat()]).size, 32);
-  assert.equal(g.looked, false);
 });
 
 test('Hinschmeißen: Gegner bekommt den aktuellen Rundenwert', () => {
@@ -227,8 +249,9 @@ test('3000 zufällige Partien: Regeln halten, keine fremden Karten in der Sicht'
         const o = g.view(pick([g.schlagSeat, g.trumpfSeat]));
         if (g.offer) g.act(g.offer.to, { type: pick(['accept', 'decline']) });
         else if (o.offers.length && Math.random() < 0.3) g.act(o.seat, { type: 'offer', offer: pick(o.offers) });
-        else if (!g.looked) Math.random() < 0.5 ? g.tick() : g.act(g.trumpfSeat, { type: 'looked' });
         else g.act(g.turn, { type: 'schlag', card: pick(g.hands[g.turn]) }); }
+      else if (g.phase === 'trumpf' && g.offer) g.act(g.offer.to, { type: pick(['accept', 'decline']) });
+      else if (g.phase === 'trumpf' && g.view(g.schlagSeat).offers.length && Math.random() < 0.3) g.act(g.schlagSeat, { type: 'offer', offer: pick(g.view(g.schlagSeat).offers) });
       else if (g.phase === 'trumpf') g.act(g.turn, { type: 'trumpf', card: pick(g.hands[g.turn]) });
       else if (g.phase === 'gestrichen') g.act(g.deciding[0], { type: 'decide', play: Math.random() < 0.6 });
       else if (g.phase === 'play') {

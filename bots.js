@@ -99,8 +99,9 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
   switch (v.phase) {
     case 'cut': return mine ? { type: 'cut', pos: 1 + Math.floor(Math.random() * (v.deckCount - 1)) } : null;
     case 'peek': return mine ? { type: v.peek.kritisch ? 'take' : 'leave' } : null;
-    case 'schlag': {
-      const outlook = () => (me === v.schlagSeat ? bestSchlag(v.hand, n).v : trumpfOutlook(v.hand, n));
+    case 'schlag':
+    case 'trumpf': {
+      const outlook = () => (v.phase === 'trumpf' && me === v.trumpfSeat ? bestTrumpf(v.hand, v.schlag, n).v : me === v.schlagSeat ? bestSchlag(v.hand, n).v : trumpfOutlook(v.hand, n));
       const weak = n === 4 ? 1.35 : 2.35;
       if (v.offer) {
         if (v.offer.to !== me) return null;
@@ -112,15 +113,14 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
         const yes = other > now && (memo.swap = (memo.swap || 0) + 1) <= 2;
         return { type: yes ? 'accept' : 'decline' };
       }
-      if (me !== v.schlagSeat && (me !== v.trumpfSeat || v.looked)) return null;
+      if (me !== v.schlagSeat && me !== v.trumpfSeat) return null;
       if (!memo.offered && v.offers.includes('schoenere') && outlook() < weak && chance(0.7)) {
         memo.offered = true;
         return { type: 'offer', offer: 'schoenere' };
       }
-      if (me === v.trumpfSeat) return { type: 'looked' };
-      return v.looked ? { type: 'schlag', card: bestSchlag(v.hand, n).c } : null;
+      if (!mine) return null;
+      return v.phase === 'schlag' ? { type: 'schlag', card: bestSchlag(v.hand, n).c } : { type: 'trumpf', card: bestTrumpf(v.hand, v.schlag, n).c };
     }
-    case 'trumpf': return mine ? { type: 'trumpf', card: bestTrumpf(v.hand, v.schlag, n).c } : null;
     case 'gestrichen':
       if (v.deciding !== team || partnerHuman) return null;
       // Beim Gehen gewinnt der Gegner die Partie, wenn er selbst schon bei 13 steht

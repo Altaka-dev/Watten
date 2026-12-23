@@ -65,12 +65,12 @@ input::placeholder{color:#6c818a;font-weight:400}
 .lseat .portrait,.leer{width:78px;height:104px;box-shadow:0 0 0 3px var(--team),0 4px 12px #000a}
 .leer{border-radius:14%/10.5%;background:#0b2414b0;box-shadow:inset 0 0 0 2px #ffffff60;display:grid;place-items:center;font-size:34px;color:#ffffff90}.leer:before{content:"+"}
 .wahl{color:var(--honey);font-size:15px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
-.avatars{display:grid;grid-template-columns:repeat(6,1fr);gap:12px 10px;margin:4px 0 16px}
-.awahl{border:0;background:none;padding:0;cursor:pointer;display:grid;gap:4px;justify-items:center;font-weight:600;font-size:14.5px;line-height:1.1;color:var(--ink);touch-action:manipulation}
-.awahl .portrait{width:100%;transition:transform .15s}.awahl:hover .portrait{transform:scale(1.04)}.awahl.mein .portrait{box-shadow:0 0 0 4px var(--honey),0 0 0 6px #7d5a1c}
+.avatars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 10px;margin:4px 0 16px}
+.awahl{min-width:0;width:100%;grid-template-columns:minmax(0,1fr);align-content:start;border:0;background:none;padding:0;cursor:pointer;display:grid;gap:4px;justify-items:center;font-weight:600;font-size:14.5px;line-height:1.1;color:var(--ink);touch-action:manipulation}
+.awahl .portrait{width:100%;transition:transform .15s}.awahl:not(:disabled):hover .portrait{filter:brightness(1.18)}.awahl.mein .portrait{box-shadow:0 0 0 4px var(--honey),0 0 0 6px #7d5a1c}
 .awahl:disabled{cursor:default}.awahl:disabled .portrait{filter:grayscale(1) brightness(.6)}
 #dlg-avatar{width:min(680px,94vw)}
-@media(max-width:600px){.avatars{grid-template-columns:repeat(4,1fr);gap:10px 8px}.awahl{font-size:12px}#dlg-avatar{padding:16px 14px}#dlg-avatar h2{font-size:34px}}
+@media(max-width:519px){.avatars{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px}.awahl{font-size:11.5px}#dlg-avatar{padding:16px 14px}#dlg-avatar h2{font-size:34px}}
 .sieger{display:flex;gap:14px;justify-content:center}.sieger:empty{display:none}.sieger .portrait{width:84px;box-shadow:0 0 0 3px var(--team),0 5px 12px #0006;margin-bottom:12px}
 /* Bummerl-Einstellung */
 .setting{border:1px solid var(--edge);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;background:var(--panel);border-radius:20px;padding:14px 16px;text-align:center}
@@ -288,3 +288,5 @@ dialog .btn:not(.primary){background:#23150a14;color:var(--ink)}
 @media(max-width:520px){#dlg-stats{padding:22px 16px}.stats{font-size:15px}.stats th,.stats td{padding:7px 4px}.stats td:first-child{max-width:92px;overflow:hidden;text-overflow:ellipsis}}
 
 @media(max-width:1000px),(max-height:519px){.table .fig.deutet{transform:scale(1.45)}}
+
+@media(min-width:520px) and (max-width:720px){.awahl{font-size:12px}#dlg-avatar{padding:20px 16px}}

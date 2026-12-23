@@ -37,7 +37,6 @@ test('Zu zweit: gleiche Rollen und Regeln', () => {
   g.act(1, { type: 'skipCut' });
   assert.deepEqual(g.hands.map((h) => h.length), [5, 5]);
   assert.equal(g.deck.length, 22);
-  g.act(0, { type: 'looked' });
   g.act(1, { type: 'schlag', card: g.hands[1][0] });
   g.act(0, { type: 'trumpf', card: g.hands[0][0] });
   assert.equal(g.turn, 1);

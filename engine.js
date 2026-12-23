@@ -25,7 +25,7 @@ const RULES = {
   maxBummerl: 10,
 };
 
-const TIMES = { look: 10000, peek: 5000, trick: 2200, round: 20000 };
+const TIMES = { peek: 5000, trick: 2200, round: 20000 };
 
 class RuleError extends Error {}
 const fail = (m) => { throw new RuleError(m); };
@@ -119,7 +119,6 @@ class Game {
     this.trumpfSeat = this.dealer;   // wer den Trumpf ansagt
     this.offer = null;               // { type: 'tausch' | 'schoenere', from, to }
     this.declined = { tausch: false, schoenere: false };
-    this.looked = false;             // hat der Trumpf-Ansager Zeit für ein Angebot gehabt?
     this.phase = 'cut';
     this.turn = this.abheber;
     this.timer = null;
@@ -140,7 +139,6 @@ class Game {
       case 'offer': return this.makeOffer(seat, a.offer);
       case 'accept': return this.answerOffer(seat, true);
       case 'decline': return this.answerOffer(seat, false);
-      case 'looked': return this.setLooked(seat);
       case 'throwIn': return this.throwIn(seat);
       case 'decide': return this.decide(seat, a.play);
       case 'play': return this.play(seat, a.card);
@@ -212,51 +210,46 @@ class Game {
     this.emit('deal', { packets });
     this.phase = 'schlag';
     this.turn = this.schlagSeat;
-    this.timer = { ms: TIMES.look };
   }
 
-  /* Vor der Ansage: Schlagtausch und Schönere. Nur die zwei Ansager, beliebig oft, bis einer ablehnt. */
+  /*
+   * Schlagtausch und Schönere: nur die zwei Ansager, beliebig oft, bis einer ablehnt.
+   * Möglich, bis Schlag und Trumpf angesagt sind. Wird nach der Schlag-Ansage angenommen, wird der Schlag neu angesagt.
+   */
+
+  get announcing() { return this.phase === 'schlag' || this.phase === 'trumpf'; }
 
   isAnsager(seat) { return seat === this.schlagSeat || seat === this.trumpfSeat; }
 
   makeOffer(seat, type) {
-    this.need('schlag');
+    if (!this.announcing) fail('Das geht gerade nicht.');
     if (!this.isAnsager(seat)) fail('Das dürfen nur die zwei Ansager.');
     if (!Object.hasOwn(this.declined, String(type))) fail('Unbekannte Aktion.');
     if (this.offer) fail('Es gibt schon ein offenes Angebot.');
     if (this.declined[type]) fail('Das wurde in dieser Runde schon abgelehnt.');
     this.offer = { type, from: seat, to: seat === this.schlagSeat ? this.trumpfSeat : this.schlagSeat };
-    this.timer = null;
     this.emit('offer', { seat, offer: type });
   }
 
   answerOffer(seat, yes) {
-    this.need('schlag');
-    if (!this.offer || this.offer.to !== seat) fail('Du musst gerade kein Angebot beantworten.');
+    if (!this.announcing || !this.offer || this.offer.to !== seat) fail('Du musst gerade kein Angebot beantworten.');
     const { type } = this.offer;
     this.offer = null;
     this.emit('answer', { seat, offer: type, yes });
-    if (!yes) this.declined[type] = true;
-    else if (type === 'tausch') {
+    if (!yes) { this.declined[type] = true; return; }
+    if (type === 'tausch') {
       [this.schlagSeat, this.trumpfSeat] = [this.trumpfSeat, this.schlagSeat];
-      this.turn = this.schlagSeat;
     } else {
       // Schönere: Beide Blätter zurück ins Deck, mischen, je fünf neue Karten.
       const seats = [this.schlagSeat, this.trumpfSeat];
       for (const s of seats) { this.deck.push(...this.hands[s]); this.hands[s] = []; this.taken[s] = 0; }
       this.deck = shuffle(this.deck, this.randomInt);
       for (const s of seats) this.hands[s] = this.deck.splice(0, 5);
-      this.looked = false;
       this.emit('schoenere', { packets: seats.map((s) => ({ seat: s, n: 5 })) });
     }
-    this.timer = this.looked ? null : { ms: TIMES.look };
-  }
-
-  setLooked(seat) {
-    this.need('schlag');
-    if (seat !== this.trumpfSeat || this.offer) fail('Das geht gerade nicht.');
-    this.looked = true;
-    this.timer = null;
+    this.schlag = null;
+    this.phase = 'schlag';
+    this.turn = this.schlagSeat;
   }
 
   /* Angesagt wird mit einer Karte aus der eigenen Hand. Welche es war, erfährt niemand. */
@@ -264,7 +257,6 @@ class Game {
   saySchlag(seat, card) {
     this.need('schlag', seat);
     if (this.offer) fail('Erst muss das Angebot beantwortet werden.');
-    if (!this.looked) fail('Der andere Ansager schaut noch sein Blatt an.');
     if (!this.hands[seat].includes(card)) fail('Du kannst nur ansagen, was du auf der Hand hast.');
     this.schlag = card[1];
     this.emit('schlag', { seat, rank: this.schlag });
@@ -274,6 +266,7 @@ class Game {
 
   sayTrumpf(seat, card) {
     this.need('trumpf', seat);
+    if (this.offer) fail('Erst muss das Angebot beantwortet werden.');
     if (!this.hands[seat].includes(card)) fail('Du kannst nur ansagen, was du auf der Hand hast.');
     this.emit('trumpf', { seat, suit: card[0] });
     this.setTrumpf(card[0]);
@@ -412,7 +405,6 @@ class Game {
   tick() {
     this.timer = null;
     if (this.phase === 'peek') return this.resolvePeek(this.turn, false);
-    if (this.phase === 'schlag') { this.looked = true; return; }
     if (this.phase === 'roundEnd' || this.phase === 'gameEnd') return this.nextRound();
     if (this.phase === 'trickEnd') {
       const w = this.lastWinner;
@@ -446,8 +438,8 @@ class Game {
       value: this.value, bid: this.bid, bidding: this.bidding, canRaise: this.canRaise(seat),
       deciding: this.phase === 'gestrichen' ? this.deciding[0] : null,
       gestrichen: [this.isGestrichen(0), this.isGestrichen(1)],
-      schlagSeat: this.schlagSeat, trumpfSeat: this.trumpfSeat, offer: this.offer, looked: this.looked,
-      offers: this.phase === 'schlag' && !this.offer && this.isAnsager(seat) ? Object.keys(this.declined).filter((t) => !this.declined[t]) : [],
+      schlagSeat: this.schlagSeat, trumpfSeat: this.trumpfSeat, offer: this.offer,
+      offers: this.announcing && !this.offer && this.isAnsager(seat) ? Object.keys(this.declined).filter((t) => !this.declined[t]) : [],
       canThrowIn: this.canThrowIn(),
       score: this.score.slice(), bummerl: this.bummerl.slice(), bummerlTarget: this.bummerlTarget, gameNo: this.gameNo,
       result: this.result, ready: [...this.ready],

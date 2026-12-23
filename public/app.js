@@ -252,7 +252,6 @@ function renderAll(events = []) {
 function myMove(g) {
   if (g.phase === 'gestrichen') return g.deciding === team(state.seat);
   if (g.offer) return g.offer.to === state.seat;
-  if (g.phase === 'schlag' && !g.looked) return g.trumpfSeat === state.seat;
   if (g.bid) return g.bid.team !== team(state.seat);
   return g.turn === state.seat;
 }
@@ -310,12 +309,12 @@ function renderSeats() {
   if (state.size === 2) for (const p of [1, 3]) { $('seat' + p).replaceChildren(); seatDom[p] = null; }
   state.players.forEach((p, i) => {
     const pos = posOf(i), d = buildSeat(pos, i);
-    const active = g.phase === 'gestrichen' ? g.deciding === team(i) : g.offer ? g.offer.to === i : g.phase === 'schlag' && !g.looked ? g.trumpfSeat === i : g.bid ? g.bid.team !== team(i) : g.turn === i;
+    const active = g.phase === 'gestrichen' ? g.deciding === team(i) : g.offer ? g.offer.to === i : g.bid ? g.bid.team !== team(i) : g.turn === i;
     d.plate.className = `plate ${COLOR[team(i)]}${active ? ' turn' : ''}${p.online ? '' : ' off'}`;
     d.nm.textContent = p.name;
     const notes = [];
     if (p.standin) notes.push('Bot vertritt'); else if (!p.online) notes.push('getrennt');
-    if (active) notes.push(g.bid || g.offer || g.phase === 'gestrichen' || (g.phase === 'schlag' && !g.looked) ? 'überlegt' : 'am Zug');
+    if (active) notes.push(g.bid || g.offer || g.phase === 'gestrichen' ? 'überlegt' : 'am Zug');
     if (g.dealer === i) notes.push('Geber');
     if (g.taken[i]) notes.push(`${g.taken[i]} Kritische`);
     d.sub.textContent = notes.join(', ');
@@ -456,7 +455,7 @@ function renderHand(events) {
   const g = state.game, box = $('hand'); box.replaceChildren();
   box.classList.toggle('deal', events.some((e) => e.t === 'deal' || (e.t === 'schoenere' && e.packets.some((p) => p.seat === state.seat))));
   const myTurn = g.phase === 'play' && g.turn === state.seat && !g.bid;
-  const say = g.turn === state.seat && (g.phase === 'trumpf' || (g.phase === 'schlag' && g.looked && !g.offer)) ? g.phase : null;
+  const say = g.turn === state.seat && ['schlag', 'trumpf'].includes(g.phase) && !g.offer ? g.phase : null;
   box.classList.toggle('say', !!say);
   for (const [k, c] of sortHand(g.hand, g).entries()) {
     const b = el('button', 'card'), x = k - (g.hand.length - 1) / 2;
@@ -508,27 +507,26 @@ function renderPanel() {
         } else { text = 'Keine Kritische. Gleich wird ausgeteilt.'; btn('Weiter', '', () => act({ type: 'leave' })); }
       } else text = `${who} schaut unter den Stapel.`;
       break;
-    case 'schlag': {
+    case 'schlag':
+    case 'trumpf': {
       const o = g.offer;
       if (o) {
         const what = o.type === 'tausch' ? 'Schlag und Trumpf tauschen' : 'beide fünf neue Karten';
+        const again = g.schlag ? ' Der Schlag wird dann neu angesagt.' : '';
         if (o.to === me) {
-          text = `${nm(o.from)} bietet dir ${OFFER[o.type]} an: ${what}.`;
+          text = `${nm(o.from)} bietet dir ${OFFER[o.type]} an: ${what}.${again}`;
           btn('Annehmen', 'primary', () => act({ type: 'accept' }));
           btn('Ablehnen', '', () => act({ type: 'decline' }));
         } else text = `${o.from === me ? 'Du bietest' : nm(o.from) + ' bietet'} ${OFFER[o.type]} an. ${nm(o.to)} überlegt.`;
         break;
       }
-      if (mine) text = g.looked ? 'Tippe auf die Karte, deren Schlag du ansagst.' : `Du sagst gleich den Schlag an. ${nm(g.trumpfSeat)} schaut noch sein Blatt an.`;
-      else if (g.trumpfSeat === me) text = g.looked ? `${who} sagt den Schlag an, dann du den Trumpf.` : 'Du sagst nachher den Trumpf an. Passt dein Blatt?';
+      if (g.phase === 'trumpf') text = mine ? `Schlag ist ${Cards.RANK[g.schlag]}. Tippe auf die Karte, deren Farbe Trumpf wird.` : `${who} sagt den Trumpf an.`;
+      else if (mine) text = 'Tippe auf die Karte, deren Schlag du ansagst.';
+      else if (g.trumpfSeat === me) text = `${who} sagt den Schlag an, dann du den Trumpf.`;
       else text = `${who} sagt den Schlag an.`;
-      if (g.trumpfSeat === me && !g.looked) btn('Passt', 'primary', () => act({ type: 'looked' }));
       for (const t of g.offers) btn(`${OFFER[t]} anbieten`, '', () => act({ type: 'offer', offer: t }));
       break;
     }
-    case 'trumpf':
-      text = mine ? `Schlag ist ${Cards.RANK[g.schlag]}. Tippe auf die Karte, deren Farbe Trumpf wird.` : `${who} sagt den Trumpf an.`;
-      break;
     case 'gestrichen':
       if (g.deciding === team(me)) {
         text = two() ? 'Du bist gestrichen. Spielst du die Runde?' : 'Ihr seid gestrichen. Spielt ihr die Runde?';
