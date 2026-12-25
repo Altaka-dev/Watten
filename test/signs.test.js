@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const { spawn } = require('node:child_process');
 const os = require('node:os'), fs = require('node:fs'), path = require('node:path');
 const WebSocket = require('ws');
+const R = require('../public/regeln');
 const Z = require('../public/zeichen');
 
 const PORT = 3999, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watten-'));
@@ -128,7 +129,7 @@ test('Server: Deuten, Emotes, Bot-Vertretung, Wiederkommen, Statistik', { timeou
 
 test('Bots gewinnen mit Zeichen des Partners öfter', () => {
   const { Game } = require('../engine'), Bots = require('../bots');
-  const info = (hand, g) => { const kr = Object.keys(Z.KRITISCHE_ZEICHEN), k = kr.filter((x) => hand.includes(Z.KRITISCHE_ZEICHEN[x].karte)), f = hand.filter((c) => !kr.some((x) => Z.KRITISCHE_ZEICHEN[x].karte === c) && c[1] === g.schlag); return { krit: k, haubi: f.includes(g.trumpf + g.schlag), schlaege: f.filter((c) => c[0] !== g.trumpf).length }; };
+  const info = (hand, g) => { const kr = Object.keys(Z.KRITISCHE_ZEICHEN), k = kr.filter((x) => hand.includes(R.zeichenKarte(x))), f = hand.filter((c) => !kr.some((x) => R.zeichenKarte(x) === c) && c[1] === g.schlag); return { krit: k, haubi: f.includes(g.trumpf + g.schlag), schlaege: f.filter((c) => c[0] !== g.trumpf).length }; };
   let won = 0; const N = 1500;
   for (let i = 0; i < N; i++) {
     const g = new Game({ bummerl: 1 }), memos = [{}, {}, {}, {}]; let k = 0;

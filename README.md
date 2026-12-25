@@ -54,6 +54,7 @@ Node.js von https://nodejs.org installieren, im Ordner `watten` ein Terminal öf
 
 - **Zeichen für Max, Bell und Spitz, Pausen, Emote-Texte:** alles in `public/zeichen.js`.
 - **Avatare:** Bilder in `public/avatare/`, Namen und Liste in `public/zeichen.js` unter `AVATARE`. Der Aufbau der Bilder ist dort beschrieben.
+- **Kartendesigns:** Das zweite Blatt liegt in `public/img/runde/`, gleiche Dateinamen, Verhältnis 340 zu 600. Kommt eine Farbe dazu, trag sie in `public/cards.js` bei `farben` ein. Fehlende Farben zeigen das klassische Blatt.
 - **Kartenbilder, Tisch und Tafel:** `public/img/`. Gleicher Dateiname, dann wird das Bild ersetzt. Zähl danach in `public/cards.js` das `V` hoch, damit alle sofort die neuen Karten sehen.
 
 ## Partien und Statistik dauerhaft speichern (Neon, kostenlos)
@@ -74,4 +75,6 @@ Eine unterbrochene Partie lässt sich 14 Tage lang fortsetzen. Auf deinem eigene
 
 ## Regeln ändern
 
-Punkte, Rundenwerte, die Gestrichen-Grenze und die Bummerl-Voreinstellung stehen oben in `engine.js` unter `RULES`. Wie die Bots spielen, steht in `bots.js`. `npm test` prüft danach das Regelwerk.
+Der Gastgeber wählt die Regeln am Tisch unter **Regeln ändern**, solange das Spiel nicht läuft. Voreingestellt sind die Hausregeln. Es gibt Vorlagen (Bayerisch bis 11, Tirol, Tirol kritisch, Südtirol mit Guatem) und einzelne Schalter für Punktzahl, Kritische, Weli, Guaten und Trumpfzwang. Vorlagen und Kartenstärken stehen in `public/regeln.js`, dort lassen sich auch weitere Vorlagen ergänzen.
+
+Rundenwerte, der Abstand für Gestrichen und die Bummerl-Voreinstellung stehen oben in `engine.js` unter `RULES`. Wie die Bots spielen, steht in `bots.js`. `npm test` prüft danach das Regelwerk.

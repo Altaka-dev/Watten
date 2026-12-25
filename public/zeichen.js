@@ -2,7 +2,7 @@
 /*
  * ZENTRALE STELLE für Deuten und Emotes. Server und Browser lesen dieselbe Datei.
  *
- * KRITISCHE_ZEICHEN: Welche Geste steht für welche Kritische?
+ * KRITISCHE_ZEICHEN: Welche Geste steht für welche Kritische? Die Karten dazu stehen in regeln.js.
  *   geste: 'kuss'        Kussmund
  *          'augeRechts'  rechtes Auge der Figur zwinkert (auf dem Bildschirm links)
  *          'augeLinks'   linkes Auge der Figur zwinkert (auf dem Bildschirm rechts)
@@ -12,9 +12,9 @@
 (function (root) {
   const ZEICHEN = {
     KRITISCHE_ZEICHEN: {
-      max: { name: 'Max', karte: 'HK', geste: 'kuss' },
-      bell: { name: 'Bell', karte: 'S7', geste: 'augeRechts' },
-      spitz: { name: 'Spitz', karte: 'E7', geste: 'augeLinks' },
+      max: { name: 'Max', geste: 'kuss' },
+      bell: { name: 'Bell', geste: 'augeRechts' },
+      spitz: { name: 'Spitz', geste: 'augeLinks' },
     },
     WEITERE_ZEICHEN: {
       nix: { name: 'Nix', geste: 'hoch' }, // Ich habe gar nichts

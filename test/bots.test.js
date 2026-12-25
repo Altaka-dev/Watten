@@ -1,7 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { Game, teamOf } = require('../engine');
+const { Game, teamOf, rulesFor, RULES } = require('../engine');
+RULES.dreiKritische = 0; // Zufallsblätter sollen diese Tests nicht vorzeitig beenden, geprüft wird das in drei.test.js
 const { decide } = require('../bots');
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -55,7 +56,7 @@ for (const n of [2, 4]) {
 }
 
 test('Bot überlässt Teamentscheidungen dem Menschen', () => {
-  const v = { seat: 0, n: 4, phase: 'play', roundNo: 1, turn: 0, bid: { team: 1 }, hand: ['HK'], tricksWon: [0, 0], score: [0, 0], trumpf: 'E', schlag: 'U', value: 2, rules: { target: 15, gestrichenFrom: 13 } };
+  const v = { seat: 0, n: 4, phase: 'play', roundNo: 1, turn: 0, bid: { team: 1 }, hand: ['HK'], tricksWon: [0, 0], score: [0, 0], trumpf: 'E', schlag: 'U', value: 2, rules: rulesFor() };
   assert.equal(decide(v, { partnerHuman: true }), null);
   assert.ok(decide(v, {}));
 });

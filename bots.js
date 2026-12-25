@@ -3,39 +3,44 @@
  * Bots. Ein Bot bekommt nur game.view(platz), also genau das, was ein Mensch an diesem Platz sieht.
  * decide() liefert eine Aktion oder null (nichts zu tun).
  */
-const { strength, isKritisch, teamOf, RANKS, SUITS } = require('./engine');
+const { strength, isKritisch, teamOf, SUITS } = require('./engine');
+const R = require('./public/regeln');
+const RANKS = R.WERTE;
 
 const NAMES = ['Bot Xaver', 'Bot Zenzi', 'Bot Korbi', 'Bot Resi'];
 const chance = (p) => Math.random() < p;
 
 /** Geschätzte Stichzahl einer Karte (0 bis 1). */
-function cardWorth(card, trumpf, schlag, n) {
-  const s = strength(card, null, trumpf, schlag);
+function cardWorth(card, trumpf, schlag, n, r) {
+  const s = strength(card, null, trumpf, schlag, r);
   let w;
   if (s >= 1000) w = 0.97;
   else if (s >= 998) w = 0.92;
-  else if (s === 900) w = 0.85;
+  else if (s === 950) w = 0.95;
+  else if (s === 900) w = r && r.krit === 'ohne' ? 0.94 : 0.85;
   else if (s === 800) w = 0.66;
-  else if (s >= 700) w = 0.26 + 0.04 * (s - 700);
+  else if (s >= 700) w = 0.22 + 0.04 * (s - 700);
   else w = { A: 0.24, K: 0.16, O: 0.1 }[card[1]] || 0.04;
   return n === 2 ? w + (1 - w) * 0.32 : w; // zu zweit sind weniger starke Karten im Spiel
 }
-const handWorth = (hand, trumpf, schlag, n) => hand.reduce((x, c) => x + cardWorth(c, trumpf, schlag, n), 0);
+const handWorth = (hand, trumpf, schlag, n, r) => hand.reduce((x, c) => x + cardWorth(c, trumpf, schlag, n, r), 0);
 
 /** Beste Ansage aus der eigenen Hand. Ist der andere Teil noch offen, wird über ihn gemittelt. */
-function bestSchlag(hand, n) {
-  return best(hand, (c) => SUITS.reduce((x, s) => x + handWorth(hand, s, c[1], n), 0) / SUITS.length);
+function bestSchlag(hand, n, r) {
+  const may = r && r.krit === 'weli' ? hand.filter((c) => c !== R.WELI) : hand;
+  return best(may, (c) => SUITS.reduce((x, s) => x + handWorth(hand, s, c[1], n, r), 0) / SUITS.length);
 }
-function bestTrumpf(hand, schlag, n) {
-  return best(hand, (c) => handWorth(hand, c[0], schlag, n));
+function bestTrumpf(hand, schlag, n, r) {
+  return best(hand, (c) => handWorth(hand, c[0], schlag, n, r));
 }
 function best(list, f) {
   let top = null;
   for (const c of list) { const v = f(c); if (!top || v > top.v) top = { c, v }; }
   return top;
 }
-function trumpfOutlook(hand, n) {
-  return RANKS.reduce((x, r) => x + bestTrumpf(hand, r, n).v, 0) / RANKS.length;
+function trumpfOutlook(hand, n, r) {
+  const ranks = RANKS.filter((x) => x !== '6'); // Der Weli ist nur selten Schlag
+  return ranks.reduce((x, k) => x + bestTrumpf(hand, k, n, r).v, 0) / ranks.length;
 }
 
 /** Wert der Zeichen, die sich der Bot von einem Spieler gemerkt hat (in Stichen). */
@@ -48,7 +53,7 @@ function signPower(k) {
 }
 
 function choosePlay(v, intel = {}) {
-  const power = (c, led) => strength(c, led, v.trumpf, v.schlag);
+  const power = (c, led) => strength(c, led, v.trumpf, v.schlag, v.rules);
   const cheap = (list) => list.slice().sort((a, b) => power(a, null) - power(b, null) || RANKS.indexOf(a[1]) - RANKS.indexOf(b[1]));
   const cards = cheap(v.legal);
   const strong = cards[cards.length - 1];
@@ -56,9 +61,9 @@ function choosePlay(v, intel = {}) {
   const pal = partner === null ? 0 : signPower(intel[partner]);
   if (!v.trick.length) {
     // Partner hat etwas Starkes gedeutet und ich nicht: klein anspielen und ihn machen lassen
-    if (pal >= 900 && power(strong, null) < 900 && !(v.trickNo === 1 && cards.includes(v.trumpf + v.schlag))) return cards[0];
-    const haubi = v.trumpf + v.schlag;
-    if (v.trickNo === 1 && cards.includes(haubi) && !isKritisch(haubi)) return haubi; // Trumpf-Oder zieht Trümpfe
+    if (pal >= 900 && power(strong, null) < 900 && !(v.trickNo === 1 && cards.includes(v.haubi))) return cards[0];
+    const haubi = v.haubi;
+    if (v.trickNo === 1 && cards.includes(haubi) && !isKritisch(haubi, v.rules)) return haubi; // Trumpf-Oder zieht Trümpfe
     const mine = v.tricksWon[teamOf(v.seat)], theirs = v.tricksWon[1 - teamOf(v.seat)];
     if (mine === 2 || theirs === 2 || power(strong, null) >= 900) return strong;
     const side = cards.filter((c) => power(c, null) < 700);
@@ -89,7 +94,7 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
 
   // Eigene erwartete Stiche plus grober Anteil des Partners, minus was zum Sieg noch fehlt
   const margin = () => {
-    const own = handWorth(v.hand, v.trumpf, v.schlag, n);
+    const own = handWorth(v.hand, v.trumpf, v.schlag, n, v.rules);
     const left = v.hand.length || 1;
     let left0 = 0.2;
     if (n !== 4) return own + v.tricksWon[team] - 3;
@@ -103,7 +108,7 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
     case 'peek': return mine ? { type: v.peek.kritisch ? 'take' : 'leave' } : null;
     case 'schlag':
     case 'trumpf': {
-      const outlook = () => (v.phase === 'trumpf' && me === v.trumpfSeat ? bestTrumpf(v.hand, v.schlag, n).v : me === v.schlagSeat ? bestSchlag(v.hand, n).v : trumpfOutlook(v.hand, n));
+      const outlook = () => (v.phase === 'trumpf' && me === v.trumpfSeat ? bestTrumpf(v.hand, v.schlag, n, v.rules).v : me === v.schlagSeat ? bestSchlag(v.hand, n, v.rules).v : trumpfOutlook(v.hand, n, v.rules));
       const weak = n === 4 ? 1.35 : 2.35;
       if (v.offer) {
         if (v.offer.to !== me) return null;
@@ -111,7 +116,7 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
           const yes = outlook() < weak + 0.25 && (memo.again = (memo.again || 0) + 1) <= 3;
           return { type: yes ? 'accept' : 'decline' };
         }
-        const now = outlook(), other = me === v.schlagSeat ? trumpfOutlook(v.hand, n) : bestSchlag(v.hand, n).v;
+        const now = outlook(), other = me === v.schlagSeat ? trumpfOutlook(v.hand, n, v.rules) : bestSchlag(v.hand, n, v.rules).v;
         const yes = other > now && (memo.swap = (memo.swap || 0) + 1) <= 2;
         return { type: yes ? 'accept' : 'decline' };
       }
@@ -121,7 +126,7 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
         return { type: 'offer', offer: 'schoenere' };
       }
       if (!mine) return null;
-      return v.phase === 'schlag' ? { type: 'schlag', card: bestSchlag(v.hand, n).c } : { type: 'trumpf', card: bestTrumpf(v.hand, v.schlag, n).c };
+      return v.phase === 'schlag' ? { type: 'schlag', card: bestSchlag(v.hand, n, v.rules).c } : { type: 'trumpf', card: bestTrumpf(v.hand, v.schlag, n, v.rules).c };
     }
     case 'gestrichen':
       if (v.deciding !== team || partnerHuman) return null;
@@ -146,7 +151,7 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
 
 /** Antwort auf „Wie gut bist du aufgestellt?“: 0 gut, 1 geht so, 2 schlecht. */
 function rate(v) {
-  const own = handWorth(v.hand, v.trumpf, v.schlag, v.n), need = Math.max(1, 3 - v.tricksWon[teamOf(v.seat)]);
+  const own = handWorth(v.hand, v.trumpf, v.schlag, v.n, v.rules), need = Math.max(1, 3 - v.tricksWon[teamOf(v.seat)]);
   return own >= need * 0.72 ? 0 : own >= need * 0.38 ? 1 : 2;
 }
 

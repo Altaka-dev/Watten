@@ -4,8 +4,10 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const KRIT = { HK: 'Max', S7: 'Bell', E7: 'Spitz' };
-const RANKS = ['7', '8', '9', 'X', 'U', 'O', 'K', 'A'];
+const R = REGELN;
+const KRIT = R.KRIT_NAME;
+const istKrit = (c, g) => R.kritische(g.rules).includes(c);
+const RANKS = R.WERTE;
 const SUITS = ['E', 'G', 'H', 'S'];
 
 ['E7', 'S7', 'HK', 'GO', 'EA'].forEach((c, i) => {
@@ -93,7 +95,7 @@ function receive(m) {
 /* ---------- Bildschirme ---------- */
 function show(id) { document.body.classList.toggle('playing', id === 'game'); for (const s of ['home', 'lobby', 'game']) $(s).hidden = s !== id; }
 function homeMsg(t) { $('home-msg').textContent = t || ''; }
-function closeDialogs() { for (const d of ['dlg-round', 'dlg-claim', 'dlg-menu', 'dlg-stats', 'dlg-rules', 'dlg-avatar']) if ($(d).open) $(d).close(); }
+function closeDialogs() { for (const d of ['dlg-round', 'dlg-claim', 'dlg-menu', 'dlg-stats', 'dlg-rules', 'dlg-regeln', 'dlg-blatt', 'dlg-avatar']) if ($(d).open) $(d).close(); }
 function goHome(msg, keepSaved) {
   if (session && !keepSaved) store.set('localStorage', 'watten', null);
   session = null; store.set('sessionStorage', 'watten', null);
@@ -132,7 +134,10 @@ $('btn-leave').onclick = () => {
   send({ type: 'leave' }); wanted = false; const s = ws; ws = null; s && s.close();
   store.set('sessionStorage', 'watten', null); location.href = location.pathname;
 };
-$('btn-rules').onclick = () => { $('dlg-menu').close(); $('dlg-rules').showModal(); };
+function openRules() { regelText(state.game ? state.game.rules : state.rules); $('dlg-rules').showModal(); $('dlg-rules').scrollTop = 0; }
+$('btn-rules').onclick = () => { $('dlg-menu').close(); openRules(); };
+$('btn-lobby-rules').onclick = openRules;
+$('btn-regeln').onclick = () => { renderRegeln(); $('dlg-regeln').showModal(); $('dlg-regeln').scrollTop = 0; };
 $('dlg-round').addEventListener('cancel', (e) => e.preventDefault());
 $('dlg-claim').addEventListener('cancel', (e) => e.preventDefault());
 
@@ -141,6 +146,61 @@ for (const x of $('mode').children) x.onclick = () => send({ type: 'size', n: +x
 $('bm-minus').onclick = () => send({ type: 'bummerl', n: Math.max(1, state.bummerl - 1) });
 $('bm-plus').onclick = () => send({ type: 'bummerl', n: state.bummerl ? Math.min(state.maxBummerl, state.bummerl + 1) : 1 });
 $('bm-endless').onclick = () => send({ type: 'bummerl', n: state.bummerl ? 0 : 2 });
+
+/* ---------- Regeln: Auswahl und Erklärung ---------- */
+const regelName = (r) => (R.vorlage(r) ? R.vorlage(r).name : 'Eigene Mischung');
+const regelKurz = (r) => R.SCHALTER.map((s) => [s, s.werte.find(([w]) => w === r[s.id])[1]]).map(([s, w]) => (s.id === 'punkte' ? `bis ${w}`
+  : s.id === 'krit' ? (r.krit === 'ohne' ? 'ohne Kritische' : `Kritische ${w}`) : s.id === 'weli' ? (r.krit === 'weli' || r.weli === 'ohne' ? '' : r.weli === 'trumpf' ? 'Weli immer Trumpf' : 'Weli zählt zu Schell')
+    : s.id === 'guate' ? (r.guate ? 'mit Guatem' : '') : r.zwang === 'trumpf' ? 'Trumpf zugeben' : '')).filter(Boolean).join(', ');
+function renderRegeln() {
+  const r = state.rules, set = (x) => send({ type: 'rules', rules: { ...r, ...x } }), v = R.vorlage(r);
+  const wahl = (cls, on, fn, ...inhalt) => { const b = el('button', `${cls}${on ? ' an' : ''}`); b.type = 'button'; b.append(...inhalt); b.setAttribute('aria-pressed', String(on)); b.onclick = fn; return b; };
+  const fokus = document.activeElement && document.activeElement.dataset.k;
+  $('vorlagen').replaceChildren(...R.VORLAGEN.map((x) => { const b = wahl('vorlage', v === x, () => set(x.r), el('strong', '', x.name), el('span', '', x.text)); b.dataset.k = x.id; return b; }));
+  $('schalter').replaceChildren(...R.SCHALTER.map((s) => {
+    const w = el('div', 'schalter'), row = el('div', 'werte'); w.append(el('strong', '', s.name), row);
+    w.setAttribute('role', 'group'); w.setAttribute('aria-label', s.name);
+    for (const [wert, name] of s.werte) {
+      const b = wahl('btn', r[s.id] === wert, () => set({ [s.id]: wert, ...(s.id === 'krit' && r.krit === 'weli' && wert === 'bayern' ? { weli: 'ohne' } : {}) }), name);
+      b.dataset.k = s.id + wert; b.disabled = s.id === 'weli' && r.krit === 'weli' && wert !== 'trumpf'; row.append(b);
+    }
+    if (s.id === 'weli' && r.krit === 'weli') w.append(el('small', '', 'Der Weli ist hier selbst ein Kritischer.'));
+    return w;
+  }));
+  if (fokus) { const b = $('dlg-regeln').querySelector(`[data-k="${fokus}"]`); if (b) b.focus(); }
+}
+function regelText(r) {
+  const h = R.haubiName(r), krit = R.kritische(r), art = { HK: 'Herz-König', S7: 'Schell-Siebener', S6: 'Schell-Sechser', E7: 'Eichel-Siebener' };
+  const namen = krit.map((c) => `${KRIT[c]} (${art[c]})`).join(', '), weli = r.weli !== 'ohne' && r.krit !== 'weli';
+  const reihe = [namen, r.guate && 'der Guate (der Trumpf eins über dem Schlag, bei Sau der Siebener)', `der ${h.replace('Rechter', 'Rechte')} (Schlag in der Trumpffarbe)`, 'die übrigen Schläge', `die Trümpfe${weli && r.weli === 'trumpf' ? ' mit dem Weli als kleinstem' : ''}`, 'die ausgespielte Farbe'].filter(Boolean).join(', dann ');
+  const T = {
+    staerke: ['Stärke der Karten', `Von oben nach unten: ${reihe}. Bei gleichen Schlägen gewinnt der zuerst gespielte.`],
+    weli: ['Weli', !weli ? '' : `Der Schell-Sechser ist die 33. Karte. ${r.weli === 'trumpf' ? 'Er ist immer der kleinste Trumpf, egal welche Farbe angesagt ist.' : 'Er ist die kleinste Schell und nur Trumpf, wenn Schell Trumpf ist.'} Wird er als Schlag angesagt, ist er selbst der ${h.replace('Rechter', 'Rechte')}, und weitere Schläge${r.guate ? ' oder einen Guaten' : ''} gibt es in der Runde nicht.`],
+    abheben: ['Abheben', krit.length ? 'Rechts vom Geber wird abgehoben. Liegt unten eine Kritische, darfst du sie nehmen; dann schaut der Geber, und so weiter. Findet einer keine Kritische, wird ausgeteilt.' : 'Rechts vom Geber wird abgehoben, dann wird ausgeteilt.'],
+    zwang: r.zwang === 'haubi' ? ['Trumpf-Oder', `Eröffnet der ${h.replace('Rechter', 'Rechte')} den ersten Stich, müssen alle anderen Trumpf${krit.length ? ' oder eine Kritische' : ''} spielen. Wer das nicht hat, spielt, was er will. Wird er weggestochen, dürfen alle danach frei spielen. Sonst gilt freie Kartenwahl.`]
+      : ['Trumpf zugeben', `Wird Trumpf ausgespielt, musst du Trumpf zugeben, wenn du einen hast. Stattdessen darfst du immer einen Schlag${krit.length ? ' oder eine Kritische' : ''} spielen. Kommt eine andere Karte, gilt freie Kartenwahl.`],
+    gestrichen: ['Gestrichen', `Ab ${r.punkte - 2} Punkten entscheidet das Team nach der Ansage, ob es spielt. Geht es, bekommen die Gegner 2 Punkte. Spielt es, zählt die Runde 3, und es wird nicht geboten.`],
+    drei: ['Alle drei Kritischen', !krit.length ? '' : `Wer ${kritListe(krit)} zusammen auf der Hand hat, legt sie sofort offen auf den Tisch und gewinnt die Runde. Das zählt immer 2 Punkte. Wer nichts ansagt, legt erst auf, wenn er seine Karten anschauen darf.`],
+    deuten: ['Deuten', `Rechte Schulter (die mit der goldenen Klappe): Ich habe den ${h.replace('Rechter', 'Rechten')}. Linke Schulter ein- bis dreimal: so viele weitere Schläge. ${krit.length ? `Kussmund: ${KRIT[krit[0]]}. Rechtes Auge: ${KRIT[krit[1]]}. Linkes Auge: ${KRIT[krit[2]]}. ` : ''}Nach oben schauen: gar nichts. Tippe dazu auf die Schultern deiner Figur oder auf ${krit.length ? 'die Knöpfe' : 'den Knopf'} daneben. Alle sehen es, und bluffen ist erlaubt.`],
+    bummerl: ['Bummerl', `Wer eine Partie bis ${r.punkte} verliert, bekommt ein Bummerl, und es geht bei null weiter. Wer zuerst die eingestellte Zahl an Bummerln hat, hat das Spiel verloren.`],
+  };
+  $('rules-name').textContent = `${regelName(r)}: ${regelKurz(r)}`;
+  for (const [k, [titel, text]] of Object.entries(T)) { const p = $('rt-' + k); p.hidden = !text; p.replaceChildren(el('b', '', titel + ':'), ' ' + text); }
+}
+
+/* ---------- Kartendesign wählen ---------- */
+function renderBlatt() {
+  $('blaetter').replaceChildren(...Object.entries(Cards.DECKS).map(([id, d]) => {
+    const b = el('button', `vorlage blatt${Cards.deck === id ? ' an' : ''}`), f = el('div', 'blattfan'), t = el('div');
+    b.type = 'button'; b.setAttribute('aria-pressed', String(Cards.deck === id));
+    for (const c of d.schau) { const i = el('img', 'kb'); i.src = Cards.url(c, id); i.alt = ''; f.append(i); }
+    const fehlt = Object.keys(Cards.SUIT).filter((s) => !d.farben.includes(s)).map((s) => Cards.SUIT[s]);
+    t.append(el('strong', '', d.name), el('span', '', fehlt.length ? `${fehlt.join(', ').replace(/, ([^,]+)$/, ' und $1')} kommen noch, bis dahin im klassischen Design.` : 'Das ganze Blatt.'));
+    b.append(f, t); b.onclick = () => { Cards.waehle(id); renderBlatt(); $('blaetter').querySelector('.an').focus(); };
+    return b;
+  }));
+}
+$('btn-blatt').onclick = $('btn-lobby-blatt').onclick = () => { if ($('dlg-menu').open) $('dlg-menu').close(); renderBlatt(); $('dlg-blatt').showModal(); };
 
 /* ---------- Figur wählen ---------- */
 function openAvatars() { renderAvatars(); $('dlg-avatar').showModal(); }
@@ -158,7 +218,7 @@ function renderAvatars() {
 function renderLobby() {
   const n0 = state.bummerl;
   $('bm-label').textContent = n0 ? `Gespielt wird auf ${n0} Bummerl` : 'Endlos spielen';
-  $('bm-note').textContent = n0 === 0 ? 'Bummerl werden gezählt, Schluss ist, wann ihr wollt.' : n0 === 1 ? 'Eine Partie bis 15 entscheidet.' : `Wer zuerst ${n0} Partien bis 15 verliert, verliert das Spiel.`;
+  $('bm-note').textContent = n0 === 0 ? 'Bummerl werden gezählt, Schluss ist, wann ihr wollt.' : n0 === 1 ? `Eine Partie bis ${state.rules.punkte} entscheidet.` : `Wer zuerst ${n0} Partien bis ${state.rules.punkte} verliert, verliert das Spiel.`;
   $('bm-ctl').hidden = !state.host;
   $('bm-minus').disabled = n0 <= 1; $('bm-plus').disabled = n0 >= state.maxBummerl;
   $('bm-endless').classList.toggle('primary', !n0); $('bm-endless').setAttribute('aria-pressed', String(!n0));
@@ -175,6 +235,9 @@ function renderLobby() {
     box.append(w);
   });
   if ($('dlg-avatar').open) renderAvatars();
+  $('rg-label').textContent = `Regeln: ${regelName(state.rules)}`; $('rg-note').textContent = regelKurz(state.rules).replace(/^./, (x) => x.toUpperCase());
+  $('btn-regeln').hidden = !state.host;
+  if ($('dlg-regeln').open) { if (state.host) renderRegeln(); else $('dlg-regeln').close(); }
   const n = state.players.filter((p) => p && p.online).length, size = state.size;
   $('btn-bot').hidden = !state.host || state.players.every(Boolean);
   $('lobby-hint').textContent = two() ? 'Eins gegen eins, mit denselben Regeln.' : 'Gegenüber spielt zusammen. Zum Tauschen Platz antippen.';
@@ -224,20 +287,19 @@ const COLOR = ['blau', 'rot']; // Team Blau: Plätze 0 und 2, Team Rot: 1 und 3
 const OFFER = { tausch: 'Schlagtausch', schoenere: 'Schönere' };
 
 function tagFor(card, g) {
-  if (KRIT[card]) return ['krit', KRIT[card]];
+  if (istKrit(card, g)) return ['krit', KRIT[card]];
   if (g.trumpf && g.schlag) {
-    if (card === g.trumpf + g.schlag) return ['haubi', 'Haubi'];
+    if (card === g.guater) return ['guat', 'Guater'];
+    if (card === g.haubi) return ['haubi', R.haubiName(g.rules)];
     if (card[1] === g.schlag) return ['', 'Schlag'];
-    if (card[0] === g.trumpf) return ['', 'Trumpf'];
+    if (R.istTrumpf(card, g.trumpf, g.schlag, g.rules)) return ['', 'Trumpf'];
   } else if (g.schlag && card[1] === g.schlag) return ['', 'Schlag'];
   return null;
 }
 function sortHand(hand, g) {
   const v = (c) => {
-    const k = Object.keys(KRIT).indexOf(c), r = RANKS.indexOf(c[1]), s = SUITS.indexOf(c[0]);
-    if (k >= 0) return 1000 - k;
-    if (g.schlag && c[1] === g.schlag) return c[0] === g.trumpf ? 900 : 800 - s;
-    if (c[0] === g.trumpf) return 700 + r;
+    const r = RANKS.indexOf(c[1]), s = SUITS.indexOf(c[0]), x = R.staerke(c, null, g.trumpf, g.schlag, g.rules);
+    if (x >= 700) return x === 800 ? 800 - s : x;
     return (4 - s) * 10 + r;
   };
   return hand.slice().sort((a, b) => v(b) - v(a));
@@ -286,9 +348,10 @@ function renderAnsage() {
   const row = (k, v, icon) => { const d = el('div'), dd = el('dd'); if (icon) dd.innerHTML = icon; dd.append(v); d.append(el('dt', '', k), dd); dl.append(d); };
   row('Trumpf', g.trumpf ? Cards.SUIT[g.trumpf] : 'noch offen', g.trumpf ? Cards.icon(g.trumpf) : '');
   row('Schlag', g.schlag ? Cards.RANK[g.schlag] : 'noch offen');
+  if (g.guater) row('Guater', Cards.name(g.guater));
   const mini = el('div', 'mini');
-  mini.innerHTML = g.trumpf ? Cards.svg(g.trumpf + g.schlag) : Cards.back;
-  mini.append(el('span', '', 'Haubi'));
+  mini.innerHTML = g.trumpf ? Cards.svg(g.haubi) : Cards.back;
+  mini.append(el('span', '', R.haubiName(g.rules)));
   box.append(dl, mini, el('div', 'worth', g.bid ? `Zählt ${g.value}, geboten ${g.bid.value}` : `Runde zählt ${g.value} Punkte`));
 }
 
@@ -296,7 +359,7 @@ function renderAnsage() {
 const seatDom = [null, null, null, null];
 const deuten = () => state.size === 4;
 function buildSeat(pos, i) {
-  const box = $('seat' + pos), key = `${i}/${state.size}/${state.code}/${state.players[i].avatar}`;
+  const box = $('seat' + pos), key = `${i}/${state.size}/${state.code}/${state.players[i].avatar}/${state.game.rules.krit}`;
   if (seatDom[pos] && seatDom[pos].key === key) return seatDom[pos];
   const d = { key, plate: el('div'), nm: el('span', 'nm'), sub: el('div', 'sub'), backs: el('div', 'backs'), row: el('div', 'facerow'), bubble: el('div', 'bubble'), fig: null };
   d.fig = Figuren.make(state.players[i].avatar); d.fig.classList.add(COLOR[team(i)]); d.row.append(d.fig);
@@ -335,7 +398,7 @@ const canKrit = (g) => deuten() && g.hand.length > 0 && !['roundEnd', 'gameEnd',
 const canShoulder = (g) => deuten() && ['gestrichen', 'play', 'trickEnd'].includes(g.phase);
 
 function shoulderPads(fig) {
-  for (const [side, label] of [['r', 'Rechte Schulter: Haubi'], ['l', 'Linke Schulter: weitere Schläge']]) {
+  for (const [side, label] of [['r', `Rechte Schulter: ${R.haubiName(state.game.rules)}`], ['l', 'Linke Schulter: weitere Schläge']]) {
     const b = el('button', 'pad pad-' + side); b.setAttribute('aria-label', label);
     b.onclick = () => {
       if (!state || !state.game || !canShoulder(state.game) || Date.now() < pauseUntil) return;
@@ -355,6 +418,7 @@ function sendSign(m) {
   clearTimeout(pauseTimer);
   pauseTimer = setTimeout(renderSignControls, pauseUntil - Date.now() + 20);
 }
+const kritKeys = Object.keys({ ...ZEICHEN.KRITISCHE_ZEICHEN, ...ZEICHEN.WEITERE_ZEICHEN });
 const kritButtons = Object.entries({ ...ZEICHEN.KRITISCHE_ZEICHEN, ...ZEICHEN.WEITERE_ZEICHEN }).map(([k, z]) => {
   const b = el('button', 'kbtn', z.name); b.setAttribute('aria-label', `${z.name} deuten`);
   b.onclick = () => { if (Date.now() >= pauseUntil && !tapTimerActive()) sendSign({ krit: k }); };
@@ -365,7 +429,12 @@ function renderSignControls() {
   if (!state || !state.game) return;
   const g = state.game, pause = Date.now() < pauseUntil;
   $('krits').hidden = !deuten();
-  for (const b of kritButtons) b.disabled = pause || !canKrit(g);
+  kritButtons.forEach((b, i) => {
+    const k = kritKeys[i], karte = R.zeichenKarte(k, g.rules), extra = Object.hasOwn(ZEICHEN.WEITERE_ZEICHEN, k);
+    b.hidden = !karte && !extra;
+    if (karte) { b.textContent = KRIT[karte]; b.setAttribute('aria-label', `${KRIT[karte]} deuten`); }
+    b.disabled = pause || !canKrit(g);
+  });
   const f = seatDom[0] && seatDom[0].fig;
   if (f) f.classList.toggle('ready', !pause && canShoulder(g));
 }
@@ -429,11 +498,12 @@ function notice(m) {
 }
 let momentTimer;
 /** Höchstens 1,5 Sekunden, liegt über allem, nimmt keine Eingaben an und hält das Spiel nicht auf. */
-function moment(html) {
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function moment(html, ms = 1450) {
   const m = $('moment'); m.innerHTML = html; clearTimeout(momentTimer);
   try { if (m.matches(':popover-open')) m.hidePopover(); m.showPopover(); } catch { m.classList.add('open'); }
   Klang.play('gross');
-  momentTimer = setTimeout(() => { try { m.hidePopover(); } catch { m.classList.remove('open'); } m.replaceChildren(); }, 1450);
+  momentTimer = setTimeout(() => { try { m.hidePopover(); } catch { m.classList.remove('open'); } m.replaceChildren(); }, ms);
 }
 
 function pack(cls, n) {
@@ -485,6 +555,7 @@ function renderHand(events) {
     const b = el('button', 'card');
     fan(b, k); b.dataset.card = c; b.innerHTML = Cards.svg(c);
     b.setAttribute('aria-label', Cards.name(c));
+    if (say && !g.sayable.includes(c)) { b.disabled = true; b.classList.add('no'); box.append(b); continue; }
     if (say) {
       // Ansagen: Die angetippte Karte bestimmt Schlag oder Trumpf
       const what = say === 'schlag' ? Cards.RANK[c[1]] : Cards.SUIT[c[0]];
@@ -515,12 +586,13 @@ function renderPanel() {
   switch (g.phase) {
     case 'cut':
       if (mine) {
-        text = me === g.dealer || g.taken[me] ? 'Du darfst nach einer Kritischen schauen.' : 'Du hebst ab.';
+        const suche = R.kritische(g.rules).length > 0;
+        text = !suche ? 'Du hebst ab.' : me === g.dealer || g.taken[me] ? 'Du darfst nach einer Kritischen schauen.' : 'Du hebst ab.';
         const w = el('div', 'cutter'), r = el('input');
         r.type = 'range'; r.min = 1; r.max = g.deckCount - 1; cutPos = r.value = Math.min(cutPos, g.deckCount - 1); r.setAttribute('aria-label', 'Wie viele Karten du abhebst');
         r.oninput = () => { cutPos = +r.value; };
         w.append(el('span', '', 'wenig'), r, el('span', '', 'viel')); box.append(w);
-        btn('Abheben und schauen', 'primary', () => act({ type: 'cut', pos: +r.value }));
+        btn(suche ? 'Abheben und schauen' : 'Abheben', 'primary', () => act({ type: 'cut', pos: +r.value }));
         btn('Nicht abheben, austeilen', '', () => act({ type: 'skipCut' }));
       } else text = `${who} ${g.taken.some(Boolean) || g.turn === g.dealer ? 'darf nach einer Kritischen schauen.' : 'hebt ab.'}`;
       break;
@@ -579,8 +651,10 @@ function renderPanel() {
         if (q && q.answer != null) text += ` ${q.to === me ? 'Deine Antwort' : nm(q.to)}: „${ZEICHEN.FRAGE.antworten[q.answer]}“.`;
         else if (q && q.to !== me) text += ` ${nm(q.to)} ist gefragt.`;
       } else {
-        const oder = g.trickNo === 1 && g.trick.length && g.trick[0].card === g.trumpf + g.schlag;
-        text = mine ? (oder ? (g.legal.length < g.hand.length || g.hand.every((c) => c[0] === g.trumpf || KRIT[c]) ? 'Trumpf oder Kritisch! Du bist dran.' : 'Kein Trumpf, keine Kritische: Du darfst alles spielen.') : g.trick.length ? 'Du bist dran.' : 'Du spielst aus.') : `${who} ist am Zug.`;
+        const oder = g.rules.zwang === 'haubi' && g.trickNo === 1 && g.trick.length && g.trick[0].card === g.haubi;
+        const zugeben = g.rules.zwang === 'trumpf' && g.trick.length && g.legal.length && g.legal.length < g.hand.length;
+        const weg = oder && R.ueberstochen(g.trick, g.trumpf, g.schlag, g.rules);
+        text = mine ? (weg ? `${R.haubiName(g.rules)} weggestochen: Du darfst alles spielen.` : oder ? (g.legal.length < g.hand.length || g.hand.every((c) => R.istTrumpf(c, g.trumpf, g.schlag, g.rules) || istKrit(c, g)) ? 'Trumpf oder Kritisch! Du bist dran.' : 'Kein Trumpf, keine Kritische: Du darfst alles spielen.') : zugeben ? 'Du musst Trumpf zugeben.' : g.trick.length ? 'Du bist dran.' : 'Du spielst aus.') : `${who} ist am Zug.`;
         if (throwAsk) {
           text = `Wirklich hinschmeißen? ${theyGet()} ${g.value} Punkte.`;
           btn('Hinschmeißen', 'danger', () => { throwAsk = false; act({ type: 'throwIn' }); });
@@ -603,6 +677,7 @@ function renderPanel() {
   status.textContent = text; status.classList.toggle('mine', myMove(g));
 }
 
+const kritListe = (cs) => cs.map((c) => KRIT[c]).join(', ').replace(/, ([^,]+)$/, ' und $1');
 function closeRound() { if ($('dlg-round').open) $('dlg-round').close(); }
 function renderRound() {
   const g = state.game, d = $('dlg-round');
@@ -611,6 +686,7 @@ function renderRound() {
   const duo = !two(), names = (t) => (duo ? `${nm(t)} und ${nm(t + 2)}` : nm(t));
   const why = {
     tricks: `${won ? (duo ? 'Ihr habt' : 'Du hast') : names(g.result.team) + (duo ? ' haben' : ' hat')} drei Stiche gemacht.`,
+    auflegen: `${g.result.seat === state.seat ? 'Du hast' : nm(g.result.seat) + ' hat'} ${kritListe(g.result.cards || [])} auf der Hand gehabt.`,
     fold: `${g.result.seat === state.seat ? 'Du bist' : nm(g.result.seat) + ' ist'} beim Bieten gegangen.`,
     throwIn: `${g.result.seat === state.seat ? 'Du hast' : nm(g.result.seat) + ' hat'} hingeschmissen.`,
     gestrichenFold: `${g.result.seat === state.seat ? 'Du hast' : nm(g.result.seat) + ' hat'} gestrichen auf die Runde verzichtet.`,
@@ -710,7 +786,7 @@ async function animate(e, next) {
         toast(du ? 'Du nimmst die Kritische' : `${who} nimmt eine Kritische`);
         const w = cw(), p = $('pile').querySelector('.top');
         if (p) await move(flyer(Cards.back, w), mid(rect(p)), handSpot(pos), w, 550, { r0: 9, s1: pos ? 0.62 : 1 });
-      } else toast(e.found ? `${who} lässt die Kritische liegen` : 'Keine Kritische');
+      } else if (!e.quiet) toast(e.found ? `${who} lässt die Kritische liegen` : 'Keine Kritische');
       const top = $('pile').querySelector('.top');
       if (top) { top.parentNode.prepend(top); await wait(40); $('pile').classList.remove('up'); await wait(460); }
       break;
@@ -742,6 +818,9 @@ async function animate(e, next) {
       await dealAnim(e.packets, next, c, w);
       break;
     }
+    case 'auflegen':
+      moment(`<div class="gross drei"><b>Alle drei!</b><div class="reihe">${e.cards.map((c) => Cards.svg(c)).join('')}</div><span>${esc(who)} ${du ? 'hast' : 'hat'} ${kritListe(e.cards)}</span></div>`, 2900);
+      await wait(2900); break;
     case 'throwIn': toast(`${who} schmeißt hin`, 1600); await wait(1100); break;
     case 'schlag': toast(`${who} ${du ? 'sagst' : 'sagt'}: ${Cards.RANK[e.rank]}`); await wait(500); break;
     case 'trumpf': toast(`${who} ${du ? 'sagst' : 'sagt'}: ${Cards.SUIT[e.suit]} ist Trumpf`); await wait(500); break;
@@ -759,7 +838,7 @@ async function animate(e, next) {
       const to = base.children.length ? mid(slot) : { x: o.left + o.width / 2 + shift[0] * w, y: o.top + o.height / 2 + shift[1] * w * 1.765 };
       await move(flyer(Cards.svg(e.card), w), from, to, w, 380, { s0: pos ? 0.62 : 1, r1: rot });
       Klang.play('karte');
-      if (e.card === 'HK') moment(`<div class="gross max">${Cards.svg('HK')}<b>Der Max!</b></div>`);
+      if (e.card === 'HK' && istKrit('HK', next.game)) moment(`<div class="gross max">${Cards.svg('HK')}<b>Der Max!</b></div>`);
       if (e.oder) toast('Trumpf oder Kritisch!', 1900);
       break;
     }

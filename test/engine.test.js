@@ -1,7 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { Game, RuleError, newDeck, strength, trickWinner, legalCards, isKritisch, KRITISCHE, teamOf } = require('../engine');
+const { Game, RuleError, newDeck, strength, trickWinner, legalCards, isKritisch, KRITISCHE, teamOf, RULES } = require('../engine');
+RULES.dreiKritische = 0; // Zufallsblätter sollen diese Tests nicht vorzeitig beenden, geprüft wird das in drei.test.js
 
 const T = (...cards) => cards.map((card, seat) => ({ seat, card }));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -43,6 +44,29 @@ test('Trumpf-Oder nur bei Haubi als erster Karte des ersten Stichs', () => {
   assert.equal(legalCards(hand, T('HU'), false, 'H', 'U').length, 4);
   assert.equal(legalCards(hand, T('EA', 'HU'), true, 'H', 'U').length, 4);
   assert.equal(legalCards(hand, T('EU'), true, 'H', 'U').length, 4);
+});
+
+test('Trumpf-Oder endet, sobald der Haubi weggestochen ist', () => {
+  const hand = ['H8', 'E7', 'SA', 'GO'];
+  for (const k of ['HK', 'S7']) {                                                                    // vom Max oder von der Bell
+    assert.equal(legalCards(hand, T('HU', k), true, 'H', 'U').length, 4);
+    assert.equal(legalCards(hand, T('HU', 'H9', k), true, 'H', 'U').length, 4);
+    assert.equal(legalCards(hand, T('HU', k, 'H9'), true, 'H', 'U').length, 4);
+  }
+  for (const k of ['HA', 'EU', 'G9']) assert.deepEqual(legalCards(hand, T('HU', k), true, 'H', 'U'), ['H8', 'E7']); // sticht nicht
+});
+
+test('Nach dem Wegstechen nimmt der Server jede Karte an, davor nicht', () => {
+  const g = new Game({ dealer: 3 });
+  g.act(g.turn, { type: 'skipCut' });
+  g.hands = [['HU', 'E8', 'E9', 'EX', 'EO'], ['H9', 'SA', 'S8', 'S9', 'SX'], ['HK', 'GA', 'G8', 'G9', 'GX'], ['H8', 'SO', 'SK', 'GO', 'GK']];
+  Object.assign(g, { phase: 'play', trumpf: 'H', schlag: 'U', turn: 0, trick: [], trickNo: 1 });
+  g.act(0, { type: 'play', card: 'HU' });
+  assert.throws(() => g.act(1, { type: 'play', card: 'SA' }), RuleError);
+  g.act(1, { type: 'play', card: 'H9' });
+  g.act(2, { type: 'play', card: 'HK' });
+  assert.equal(g.view(3).legal.length, 5);
+  g.act(3, { type: 'play', card: 'SO' });
 });
 
 test('Trumpf-Oder wird vom Server durchgesetzt', () => {
@@ -260,7 +284,9 @@ test('3000 zufällige Partien: Regeln halten, keine fremden Karten in der Sicht'
       const all = [...g.deck, ...g.hands.flat(), ...g.trick.map((t) => t.card)];
       assert.equal(new Set(all).size, all.length);
       if (n % 50 === 0) for (let s = 0; s < 4; s++) {
-        const txt = JSON.stringify(g.view(s));
+        const { haubi, guater, ...sicht } = g.view(s); // beide ergeben sich aus der Ansage
+        assert.ok(haubi === null || haubi === g.trumpf + g.schlag);
+        const txt = JSON.stringify(sicht);
         const hidden = [...g.deck, ...g.hands.filter((_, i) => i !== s).flat()].filter((c) => !(g.peek === c && g.turn === s) );
         for (const c of hidden) assert.ok(!txt.includes(`"${c}"`), 'Leck: ' + c);
       }

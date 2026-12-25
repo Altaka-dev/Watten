@@ -7,6 +7,7 @@ const { WebSocketServer } = require('ws');
 const { Game, RuleError, RULES } = require('./engine');
 const Bots = require('./bots');
 const Z = require('./public/zeichen');
+const R = require('./public/regeln');
 const Store = require('./store');
 
 const PORT = process.env.PORT || 3000;
@@ -74,6 +75,7 @@ class Room {
     this.idle = [];                        // Plätze, auf die der Tisch schon lange wartet
     this.idleTimer = null;
     this.bummerl = RULES.bummerl;          // 0: endlos
+    this.rules = { ...R.HAUS };            // regionale Regeln, siehe public/regeln.js
     this.votes = new Set();                // Plätze, die einer Revanche zugestimmt haben
     this.ask = null;                       // Frage an den Partner beim Bieten: { from, to, answer, bid }
     this.claims = new Map();               // Wiederbeitritt von einem neuen Gerät
@@ -85,14 +87,14 @@ class Room {
 
   toJSON() {
     return {
-      code: this.code, host: this.host, bummerl: this.bummerl, votes: [...this.votes], game: this.game && this.game.toJSON(),
+      code: this.code, host: this.host, bummerl: this.bummerl, rules: this.rules, votes: [...this.votes], game: this.game && this.game.toJSON(),
       seats: this.seats.map((s) => s && { name: s.name, token: s.token, bot: s.bot, avatar: s.avatar, memo: s.memo, intel: s.intel }),
     };
   }
 
   static restore(d) {
     const r = new Room(d.code);
-    Object.assign(r, { host: d.host, bummerl: d.bummerl, votes: new Set(d.votes), game: Game.fromJSON(d.game) });
+    Object.assign(r, { host: d.host, bummerl: d.bummerl, rules: R.pruefen(d.rules), votes: new Set(d.votes), game: Game.fromJSON(d.game) });
     r.seats = d.seats.map((s) => ({ ...s, ws: null, dropTimer: null }));
     // Alle sind erst einmal weg. Sie bekommen etwas mehr Zeit zum Wiederkommen, bevor Bots einspringen.
     for (const s of r.seats) if (!s.bot) r.startAway(s, BOT_TAKEOVER * 3);
@@ -377,7 +379,7 @@ class Room {
     const seat = this.seatOf(ws);
     if (seat < 0 || this.seats[seat].token !== this.host) throw new UserError('Nur der Gastgeber kann starten.');
     if (!this.seats.every((s) => s && (s.bot || s.ws))) throw new UserError('Es sind noch nicht alle Plätze besetzt.');
-    this.game = new Game({ players: this.size, bummerl: this.bummerl });
+    this.game = new Game({ players: this.size, bummerl: this.bummerl, rules: this.rules });
     this.afterAction();
   }
 
@@ -392,7 +394,7 @@ class Room {
     if (!this.game || this.game.phase !== 'gameOver' || !this.votes.size) return false;
     if (!this.seats.every((s, i) => isBot(s) || this.votes.has(i))) return false;
     this.votes.clear();
-    this.game = new Game({ players: this.size, bummerl: this.bummerl, dealer: (this.game.dealer + 1) % this.size });
+    this.game = new Game({ players: this.size, bummerl: this.bummerl, rules: this.rules, dealer: (this.game.dealer + 1) % this.size });
     this.afterAction();
     return true;
   }
@@ -403,6 +405,13 @@ class Room {
     if (this.seats[seat].token !== this.host) throw new UserError('Das stellt der Gastgeber ein.');
     if (!Number.isInteger(n) || n < 0 || n > RULES.maxBummerl) return;
     this.bummerl = n;
+    this.broadcast();
+  }
+
+  setRules(ws, x) {
+    if (this.game || this.seatOf(ws) < 0) return;
+    if (!this.isHost(ws)) throw new UserError('Die Regeln stellt der Gastgeber ein.');
+    this.rules = R.pruefen(x);
     this.broadcast();
   }
 
@@ -474,7 +483,7 @@ class Room {
   sign(seat, m) {
     const g = this.game, s = this.seats[seat];
     if (!g || !s || this.size !== 4 || Date.now() < (s.signUntil || 0)) return false;
-    const krit = typeof m.krit === 'string' && (Object.hasOwn(Z.KRITISCHE_ZEICHEN, m.krit) || Object.hasOwn(Z.WEITERE_ZEICHEN, m.krit)) ? m.krit : null;
+    const krit = typeof m.krit === 'string' && ((Object.hasOwn(Z.KRITISCHE_ZEICHEN, m.krit) && R.zeichenKarte(m.krit, g.rules)) || Object.hasOwn(Z.WEITERE_ZEICHEN, m.krit)) ? m.krit : null;
     const right = !krit && m.right === true;
     const left = !krit && Number.isInteger(m.left) ? Math.max(0, Math.min(Z.MAX_LINKS, m.left)) : 0;
     const count = krit ? 1 : left + (right ? 1 : 0);
@@ -504,9 +513,9 @@ class Room {
       if (e.t === 'schoenere') for (const p of e.packets) delete b.intel[p.seat];
       const k = e.t === 'play' && b.intel[e.seat];
       if (!k) continue;
-      const sign = Object.keys(Z.KRITISCHE_ZEICHEN).find((x) => Z.KRITISCHE_ZEICHEN[x].karte === e.card);
+      const sign = Object.keys(Z.KRITISCHE_ZEICHEN).find((x) => R.zeichenKarte(x, g.rules) === e.card);
       if (sign) k.krit = k.krit.filter((x) => x !== sign);
-      else if (e.card === g.trumpf + g.schlag) k.haubi = false;
+      else if (e.card === g.haubi) k.haubi = false;
       else if (e.card[1] === g.schlag) k.schlaege = Math.max(0, k.schlaege - 1);
     }
   }
@@ -521,7 +530,7 @@ class Room {
         const fresh = e.t === 'deal' || (e.t === 'schoenere' && e.packets.some((p) => p.seat === i));
         if (e.t === 'deal' && !g.isAnsager(i)) continue; // sieht sein Blatt noch nicht
         const now = e.t === 'trumpf' && !g.isAnsager(i);
-        if (fresh || now) s.signs = Object.keys(Z.KRITISCHE_ZEICHEN).filter(() => Math.random() < 0.8);
+        if (fresh || now) s.signs = Object.keys(Z.KRITISCHE_ZEICHEN).filter((x) => R.zeichenKarte(x, g.rules) && Math.random() < 0.8);
         if (e.t === 'trumpf' && Math.random() < 0.85) (s.signs ??= []).push('schultern');
         if (fresh || e.t === 'trumpf') this.nextBotSign(i, this.busyUntil - Date.now() + 700 + crypto.randomInt(1800));
       }
@@ -536,13 +545,13 @@ class Room {
       const rest = (s.signUntil || 0) - Date.now();
       if (rest > 0) return this.nextBotSign(seat, rest + 200);
       const next = s.signs.shift(), hand = g.hands[seat];
-      const krit = Z.KRITISCHE_ZEICHEN[next];
-      if (krit) { if (hand.includes(krit.karte)) this.sign(seat, { krit: next }); }
+      const krit = R.zeichenKarte(next, g.rules), istKrit = (c) => R.kritische(g.rules).includes(c);
+      if (krit) { if (hand.includes(krit)) this.sign(seat, { krit: next }); }
       else {
-        const free = hand.filter((c) => !Object.values(Z.KRITISCHE_ZEICHEN).some((k) => k.karte === c) && c[1] === g.schlag);
-        const weak = !free.length && !hand.some((c) => Object.values(Z.KRITISCHE_ZEICHEN).some((k) => k.karte === c)) && hand.filter((c) => c[0] === g.trumpf).length <= 1;
+        const free = hand.filter((c) => !istKrit(c) && c !== R.guater(g.trumpf, g.schlag, g.rules) && c[1] === g.schlag);
+        const weak = !free.length && !hand.some(istKrit) && !hand.includes(R.guater(g.trumpf, g.schlag, g.rules)) && hand.filter((c) => R.istTrumpf(c, g.trumpf, g.schlag, g.rules)).length <= 1;
         if (weak) this.sign(seat, { krit: 'nix' });
-        else this.sign(seat, { right: free.includes(g.trumpf + g.schlag), left: free.filter((c) => c[0] !== g.trumpf).length });
+        else this.sign(seat, { right: free.includes(g.haubi), left: free.filter((c) => c !== g.haubi).length });
       }
       if (s.signs.length) this.nextBotSign(seat, Math.max(0, (s.signUntil || 0) - Date.now()) + 300 + crypto.randomInt(900));
     }, Math.max(0, wait));
@@ -588,7 +597,7 @@ class Room {
   scheduleBots(events = []) {
     if (!this.game) return;
     const now = Date.now();
-    const anim = { shuffle: 1500, cut: 700, peekEnd: 1100, deal: this.size === 2 ? 1800 : 3000, schoenere: 3200, collect: 500, offer: 500, answer: 700, schlag: 500, trumpf: 600, play: 400 };
+    const anim = { shuffle: 1500, cut: 700, peekEnd: 1100, deal: this.size === 2 ? 1800 : 3000, schoenere: 3200, collect: 500, offer: 500, answer: 700, schlag: 500, trumpf: 600, play: 400, auflegen: 2900 };
     const busy = events.reduce((x, e) => x + (anim[e.t] || 0), 0);
     this.busyUntil = Math.max(this.busyUntil || 0, now) + busy;
     clearTimeout(this.botTimer);
@@ -615,7 +624,7 @@ class Room {
     this.seats.forEach((p, i) => {
       if (!p || !p.ws) return;
       send(p.ws, {
-        type: 'state', code: this.code, size: this.size, bummerl: this.bummerl, maxBummerl: RULES.maxBummerl, seat: i, host: p.token === this.host,
+        type: 'state', code: this.code, size: this.size, bummerl: this.bummerl, maxBummerl: RULES.maxBummerl, rules: this.rules, seat: i, host: p.token === this.host,
         players: this.seats.map((s) => s && { name: s.name, online: !!s.bot || !!s.ws, avatar: s.avatar, bot: !!s.bot, standin: !!s.standin, host: !s.bot && s.token === this.host }),
         claims: [...this.claims].filter(([, c]) => this.mayConfirm(i, c.seat)).map(([id, c]) => ({ id, name: c.name })),
         votes: [...this.votes],
@@ -707,6 +716,7 @@ async function handle(ws, m) {
     case 'removeBot': return room.removeBot(ws, m.seat);
     case 'size': return room.setSize(ws, m.n);
     case 'bummerl': return room.setBummerl(ws, m.n);
+    case 'rules': return room.setRules(ws, m.rules);
     case 'claim': return room.answerClaim(room.seatOf(ws), m.id, m.ok === true);
     case 'leave': return room.leave(ws);
   }

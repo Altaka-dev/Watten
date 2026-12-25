@@ -8,15 +8,18 @@
  * Werte:  7 8 9 X(10) U O K A(Sau)
  */
 const crypto = require('crypto');
+const R = require('./public/regeln');
 
 const SUITS = ['E', 'G', 'H', 'S'];
 const RANKS = ['7', '8', '9', 'X', 'U', 'O', 'K', 'A']; // aufsteigend
-const KRITISCHE = ['HK', 'S7', 'E7'];                   // Max, Bell, Spitz: absteigend
+const KRITISCHE = R.kritische();                        // Hausregeln: Max, Bell, Spitz, absteigend
+const strength = R.staerke, legalCards = R.erlaubt;     // Kartenregeln und regionale Varianten: public/regeln.js
 
 // Hier lassen sich die Hausregeln an einer Stelle ändern.
 const RULES = {
-  target: 15,            // Punkte zum Sieg
-  gestrichenFrom: 13,    // ab hier ist ein Team gestrichen
+  target: 15,            // Punkte zum Sieg, sofern der Raum nichts anderes einstellt
+  dreiKritische: 2,      // Punkte, wenn einer alle drei Kritischen auf der Hand hat. Zählt immer gleich, 0 schaltet die Regel ab
+  gestrichenVor: 2,      // so viele Punkte vor dem Sieg ist ein Team gestrichen
   baseValue: 2,          // normaler Rundenwert
   gestrichenPlay: 3,     // Rundenwert, wenn das gestrichene Team spielt
   gestrichenFold: 2,     // Punkte für den Gegner, wenn es geht
@@ -31,8 +34,13 @@ class RuleError extends Error {}
 const fail = (m) => { throw new RuleError(m); };
 
 const teamOf = (seat) => seat % 2;
-const isKritisch = (c) => KRITISCHE.includes(c);
-const newDeck = () => SUITS.flatMap((s) => RANKS.map((r) => s + r));
+const isKritisch = (c, r) => R.kritische(r).includes(c);
+const newDeck = (r = R.HAUS) => SUITS.flatMap((s) => RANKS.map((v) => s + v)).concat(r.weli === 'ohne' ? [] : [R.WELI]);
+/** Alle Regeln für ein Spiel: feste Werte plus die Einstellung des Raums. */
+function rulesFor(x) {
+  const r = R.pruefen(x);
+  return { ...RULES, ...r, target: r.punkte, gestrichenFrom: r.punkte - RULES.gestrichenVor };
+}
 
 function shuffle(deck, randomInt = crypto.randomInt) {
   const d = deck.slice();
@@ -43,40 +51,20 @@ function shuffle(deck, randomInt = crypto.randomInt) {
   return d;
 }
 
-/** Stärke einer Karte im Stich. Bei Gleichstand gewinnt die zuerst gespielte. */
-function strength(card, ledSuit, trumpf, schlag) {
-  const k = KRITISCHE.indexOf(card);
-  if (k >= 0) return 1000 - k;
-  const [s, r] = card;
-  if (s === trumpf && r === schlag) return 900;  // Haubi
-  if (r === schlag) return 800;                  // übrige Schläge
-  if (s === trumpf) return 700 + RANKS.indexOf(r);
-  if (s === ledSuit) return 100 + RANKS.indexOf(r);
-  return 0;
-}
-
-function trickWinner(trick, trumpf, schlag) {
+function trickWinner(trick, trumpf, schlag, r) {
   const led = trick[0].card[0];
   let best = trick[0];
   for (const t of trick.slice(1)) {
-    if (strength(t.card, led, trumpf, schlag) > strength(best.card, led, trumpf, schlag)) best = t;
+    if (strength(t.card, led, trumpf, schlag, r) > strength(best.card, led, trumpf, schlag, r)) best = t;
   }
   return best.seat;
-}
-
-/** Trumpf-Oder: Nur wenn der Haubi den ersten Stich eröffnet. Sonst freie Kartenwahl. */
-function legalCards(hand, trick, isFirstTrick, trumpf, schlag) {
-  if (isFirstTrick && trick.length > 0 && trick[0].card === trumpf + schlag) {
-    const must = hand.filter((c) => c[0] === trumpf || isKritisch(c));
-    if (must.length) return must;
-  }
-  return hand.slice();
 }
 
 class Game {
   constructor(opts = {}) {
     this.randomInt = opts.randomInt || crypto.randomInt;
     this.n = opts.players === 2 ? 2 : 4;
+    this.rules = rulesFor(opts.rules);
     this.score = [0, 0];
     this.bummerl = [0, 0];                                // verlorene Partien je Team
     this.bummerlTarget = opts.bummerl ?? RULES.bummerl;   // 0: endlos
@@ -95,7 +83,7 @@ class Game {
   }
 
   static fromJSON(d) {
-    return Object.assign(Object.create(Game.prototype), d, { randomInt: crypto.randomInt, events: [], ready: new Set(d.ready) });
+    return Object.assign(Object.create(Game.prototype), d, { rules: rulesFor(d.rules), randomInt: crypto.randomInt, events: [], ready: new Set(d.ready) });
   }
 
   emit(t, data = {}) { this.events.push({ t, ...data }); }
@@ -103,11 +91,11 @@ class Game {
 
   get abheber() { return (this.dealer + this.n - 1) % this.n; }   // rechts vom Geber
   get vorhand() { return (this.dealer + 1) % this.n; }   // links vom Geber
-  isGestrichen(team) { return this.score[team] >= RULES.gestrichenFrom; }
+  isGestrichen(team) { return this.score[team] >= this.rules.gestrichenFrom; }
 
   startRound() {
     this.roundNo++;
-    this.deck = shuffle(newDeck(), this.randomInt);
+    this.deck = shuffle(newDeck(this.rules), this.randomInt);
     this.hands = Array.from({ length: this.n }, () => []);
     this.taken = this.hands.map(() => 0);
     this.schlag = null;
@@ -170,10 +158,16 @@ class Game {
   cut(seat, pos) {
     this.need('cut', seat);
     if (!Number.isInteger(pos) || pos < 1 || pos >= this.deck.length) fail('Hier kann man nicht abheben.');
+    if (!R.kritische(this.rules).length) { // ohne Kritische gibt es unten nichts zu holen
+      this.emit('cut', { seat, pos });
+      this.deck = this.deck.slice(pos).concat(this.deck.slice(0, pos));
+      this.emit('peekEnd', { seat, took: false, found: false, quiet: true });
+      return this.deal();
+    }
     this.lifted = pos;
     this.peek = this.deck[pos - 1]; // unterste Karte des abgehobenen Packerls
     this.phase = 'peek';
-    this.timer = isKritisch(this.peek) ? null : { ms: TIMES.peek };
+    this.timer = isKritisch(this.peek, this.rules) ? null : { ms: TIMES.peek };
     this.emit('cut', { seat, pos });
   }
 
@@ -185,7 +179,7 @@ class Game {
 
   resolvePeek(seat, take) {
     this.need('peek', seat);
-    const found = isKritisch(this.peek);
+    const found = isKritisch(this.peek, this.rules);
     if (take && !found) fail('Das ist keine Kritische.');
     const top = this.deck.slice(0, this.lifted);
     const rest = this.deck.slice(this.lifted);
@@ -198,7 +192,7 @@ class Game {
     this.peek = null;
     this.lifted = 0;
     this.timer = null;
-    const left = 3 - this.taken.reduce((x, y) => x + y, 0);
+    const left = R.kritische(this.rules).length - this.taken.reduce((x, y) => x + y, 0);
     if (!found || left === 0) return this.deal();
     this.phase = 'cut';
     this.turn = seat === this.abheber ? this.dealer : this.abheber;
@@ -220,6 +214,25 @@ class Game {
     this.emit('deal', { packets });
     this.phase = 'schlag';
     this.turn = this.schlagSeat;
+    this.auflegen([this.schlagSeat, this.trumpfSeat]);
+  }
+
+  /**
+   * Alle drei Kritischen auf der Hand: sofort offen auf den Tisch, Runde gewonnen.
+   * Geprüft wird nur, wer sein Blatt schon sehen darf: die Ansager gleich, die andern nach der Ansage.
+   */
+  auflegen(seats) {
+    const krit = R.kritische(this.rules);
+    if (!this.rules.dreiKritische || !krit.length) return false;
+    const seat = seats.find((s) => krit.every((c) => this.hands[s].includes(c)));
+    if (seat === undefined) return false;
+    this.emit('auflegen', { seat, cards: krit.slice() });
+    this.hands[seat] = this.hands[seat].filter((c) => !krit.includes(c));
+    this.offer = null;
+    this.deciding = [];
+    this.endRound(teamOf(seat), this.rules.dreiKritische, 'auflegen', seat);
+    this.result.cards = krit.slice();
+    return true;
   }
 
   /*
@@ -260,14 +273,22 @@ class Game {
     this.schlag = null;
     this.phase = 'schlag';
     this.turn = this.schlagSeat;
+    if (type === 'schoenere') this.auflegen([this.schlagSeat, this.trumpfSeat]);
   }
 
   /* Angesagt wird mit einer Karte aus der eigenen Hand. Welche es war, erfährt niemand. */
+
+  /** Karten, mit denen man ansagen darf. Ist der Weli Kritischer, taugt er nicht als Schlag. */
+  sayable(seat) {
+    const h = this.hands[seat];
+    return this.phase === 'schlag' && this.rules.krit === 'weli' ? h.filter((c) => c !== R.WELI) : h.slice();
+  }
 
   saySchlag(seat, card) {
     this.need('schlag', seat);
     if (this.offer) fail('Erst muss das Angebot beantwortet werden.');
     if (!this.hands[seat].includes(card)) fail('Du kannst nur ansagen, was du auf der Hand hast.');
+    if (!this.sayable(seat).includes(card)) fail('Der Weli ist hier ein Kritischer und kann nicht Schlag sein.');
     this.schlag = card[1];
     this.emit('schlag', { seat, rank: this.schlag });
     this.phase = 'trumpf';
@@ -284,6 +305,7 @@ class Game {
 
   setTrumpf(suit) {
     this.trumpf = suit;
+    if (this.auflegen(this.hands.map((_, i) => i))) return;
     const first = teamOf(this.vorhand);
     this.deciding = [first, 1 - first].filter((t) => this.isGestrichen(t));
     if (this.deciding.length) {
@@ -319,16 +341,16 @@ class Game {
     if (this.bid) fail('Erst muss das Gebot beantwortet werden.');
     const hand = this.hands[seat];
     if (!hand.includes(card)) fail('Diese Karte hast du nicht.');
-    if (!this.legal(seat).includes(card)) fail('Trumpf oder Kritisch: Du musst Trumpf oder eine Kritische spielen.');
+    if (!this.legal(seat).includes(card)) fail(this.rules.zwang === 'haubi' ? 'Trumpf oder Kritisch: Du musst Trumpf oder eine Kritische spielen.' : 'Du musst Trumpf oder einen Schlag zugeben.');
     hand.splice(hand.indexOf(card), 1);
     this.trick.push({ seat, card });
-    const oder = this.trickNo === 1 && this.trick.length === 1 && card === this.trumpf + this.schlag;
+    const oder = this.rules.zwang === 'haubi' && this.trickNo === 1 && this.trick.length === 1 && card === this.haubi;
     this.emit('play', { seat, card, oder });
     if (this.trick.length < this.n) {
       this.turn = (seat + 1) % this.n;
       return;
     }
-    const w = trickWinner(this.trick, this.trumpf, this.schlag);
+    const w = trickWinner(this.trick, this.trumpf, this.schlag, this.rules);
     this.tricksWon[teamOf(w)]++;
     this.lastWinner = w;
     this.emit('trick', { seat: w });
@@ -337,8 +359,10 @@ class Game {
     this.timer = { ms: TIMES.trick };
   }
 
+  get haubi() { return R.haubi(this.trumpf, this.schlag); }
+
   legal(seat) {
-    return legalCards(this.hands[seat], this.trick, this.trickNo === 1, this.trumpf, this.schlag);
+    return legalCards(this.hands[seat], this.trick, this.trickNo === 1, this.trumpf, this.schlag, this.rules);
   }
 
   /* ---------- Bieten ---------- */
@@ -386,7 +410,7 @@ class Game {
     this.turn = null;
     // roundEnd: nächste Runde, gameEnd: Partie aus (Bummerl), gameOver: ganzes Spiel aus
     this.phase = 'roundEnd';
-    if (this.score[team] >= RULES.target) {
+    if (this.score[team] >= this.rules.target) {
       const loser = 1 - team;
       this.bummerl[loser]++;
       this.emit('partie', { team });
@@ -450,8 +474,9 @@ class Game {
       counts: this.hands.map((h) => h.length),
       taken: this.taken.slice(),
       deckCount: this.deck.length, lifted: this.lifted,
-      peek: this.phase === 'peek' && mine ? { card: this.peek, kritisch: isKritisch(this.peek) } : null,
-      schlag: this.schlag, trumpf: this.trumpf,
+      peek: this.phase === 'peek' && mine ? { card: this.peek, kritisch: isKritisch(this.peek, this.rules) } : null,
+      schlag: this.schlag, trumpf: this.trumpf, haubi: this.haubi, guater: R.guater(this.trumpf, this.schlag, this.rules),
+      sayable: this.announcing && mine && !this.offer ? this.sayable(seat) : [],
       trick: this.trick.slice(), trickNo: this.trickNo, tricksWon: this.tricksWon.slice(),
       winner: this.phase === 'trickEnd' ? this.lastWinner : null,
       legal: this.phase === 'play' && mine && !this.bid ? this.legal(seat) : [],
@@ -463,9 +488,9 @@ class Game {
       canThrowIn: this.canThrowIn(),
       score: this.score.slice(), bummerl: this.bummerl.slice(), bummerlTarget: this.bummerlTarget, gameNo: this.gameNo,
       result: this.result, ready: [...this.ready],
-      rules: RULES,
+      rules: this.rules,
     };
   }
 }
 
-module.exports = { Game, RuleError, RULES, TIMES, SUITS, RANKS, KRITISCHE, newDeck, shuffle, strength, trickWinner, legalCards, teamOf, isKritisch };
+module.exports = { Game, RuleError, RULES, rulesFor, TIMES, SUITS, RANKS, KRITISCHE, newDeck, shuffle, strength, trickWinner, legalCards, teamOf, isKritisch };
