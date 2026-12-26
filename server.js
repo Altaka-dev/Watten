@@ -9,6 +9,7 @@ const Bots = require('./bots');
 const Z = require('./public/zeichen');
 const R = require('./public/regeln');
 const Store = require('./store');
+const Konten = require('./konten');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -54,7 +55,7 @@ class StoreError extends UserError {}
 const isBot = (s) => !!s && (s.bot || s.standin);
 
 const cleanName = (n) => {
-  const s = String(n ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  const s = String(n ?? '').normalize('NFC').replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
   if (!s) throw new UserError('Gib bitte einen Namen ein.');
   return s;
 };
@@ -90,7 +91,7 @@ class Room {
   toJSON() {
     return {
       code: this.code, host: this.host, bummerl: this.bummerl, rules: this.rules, votes: [...this.votes], game: this.game && this.game.toJSON(),
-      seats: this.seats.map((s) => s && { name: s.name, token: s.token, bot: s.bot, avatar: s.avatar, memo: s.memo, intel: s.intel }),
+      seats: this.seats.map((s) => s && { name: s.name, uid: s.uid, token: s.token, bot: s.bot, avatar: s.avatar, memo: s.memo, intel: s.intel }),
     };
   }
 
@@ -120,6 +121,12 @@ class Room {
     p.ws = ws;
     p.standin = false;
     ws.room = this;
+    // Konto zum Platz: neuer Name nach dem Umbenennen, oder jemand hat sich erst nach dem Hinsetzen angemeldet
+    const u = ws.user;
+    if (u) {
+      if (!p.uid && p.name.toLowerCase() === u.name.toLowerCase() && !this.seats.some((s) => s && s.uid === u.id)) p.uid = u.id;
+      if (p.uid === u.id && !this.seats.some((s) => s && s !== p && s.name.toLowerCase() === u.name.toLowerCase())) p.name = u.name;
+    }
     send(ws, { type: 'joined', code: this.code, token: p.token });
     if (wasAway) { this.notice('back', p.name, ws); this.watch(); }
   }
@@ -229,7 +236,7 @@ class Room {
     let seat = this.seats.indexOf(null);
     if (seat < 0) seat = this.seats.findLastIndex((s) => s.bot); // Menschen gehen vor
     if (seat < 0) throw new UserError(`An diesem Tisch sitzen schon ${this.size === 2 ? 'zwei' : 'vier'} Spieler.`);
-    this.seats[seat] = { name, token: newToken(), ws: null, dropTimer: null };
+    this.seats[seat] = { name, uid: ws.user?.id, token: newToken(), ws: null, dropTimer: null };
     if (!this.host) this.host = this.seats[seat].token;
     this.giveAvatar(seat, avatar);
     this.attach(ws, seat);
@@ -271,6 +278,14 @@ class Room {
   }
 
   join(ws, name, avatar) {
+    // Wer angemeldet ist, bekommt seinen Platz auf jedem Gerät ohne Rückfrage zurück
+    const mein = ws.user ? this.seats.findIndex((s) => s && s.uid === ws.user.id) : -1;
+    if (mein >= 0) {
+      this.seats[mein].token = this.rotate(this.seats[mein].token);
+      this.attach(ws, mein);
+      this.broadcast();
+      return this.scheduleBots();
+    }
     const same = this.seats.findIndex((s) => s && s.name.toLowerCase() === name.toLowerCase());
     if (!this.game) {
       if (same >= 0) {
@@ -476,8 +491,11 @@ class Room {
 
   count(events) {
     for (const e of events) {
-      if (e.t === 'trick' && !this.seats[e.seat].bot) Store.trick(this.seats[e.seat].name);
-      if (e.t === 'partie') this.seats.forEach((s, i) => { if (!s.bot) Store.game(s.name, i % 2 === e.team); });
+      const p = e.t === 'trick' && this.seats[e.seat];
+      if (p && p.uid) Store.trick(p.uid, p.name); // Gäste und Bots zählen nicht
+      if (e.t !== 'partie' || !this.seats.some((s) => s.uid)) continue;
+      this.seats.forEach((s, i) => { if (s.uid) Store.game(s.uid, s.name, i % 2 === e.team); });
+      Store.verlauf({ id: crypto.randomUUID(), zeit: new Date().toISOString(), sieger: e.team, punkte: [...this.game.score], spieler: this.seats.map((s) => s.uid || null), namen: this.seats.map((s) => s.name) });
     }
   }
 
@@ -721,20 +739,87 @@ function dropClaim(ws) {
 /** Wer selbst etwas tut, braucht keine Vertretung mehr. */
 const ACTIVE = ['act', 'rematch', 'sign', 'emote', 'ask', 'answerAsk', 'stich', 'back'];
 
+/* ---------- Konten ---------- */
+
+const KONTO = {
+  neu: async (ws, m) => { if ((ws.neueKonten = (ws.neueKonten || 0) + 1) > 10) throw new UserError('Das waren zu viele Versuche. Lad die Seite neu.'); return Konten.neu(cleanName(m.name), m.pin); },
+  anmelden: (ws, m) => Konten.anmelden(cleanName(m.name), m.pin),
+  name: async (ws, m) => ({ user: await Konten.umbenennen(ws.user, cleanName(m.name)) }),
+  pin: async (ws, m) => { await Konten.neuePin(ws.user, m.alt, m.pin, ws.key); return { user: ws.user }; },
+  abmelden: async (ws) => { await Konten.abmelden(ws.key); return { user: null }; },
+};
+
+/** Der Browser meldet sich nach dem Verbinden mit dem Schlüssel seines Geräts. */
+async function hallo(ws, key) {
+  let user;
+  try { user = await Konten.nachGeraet(key); } catch (e) {
+    console.error('Konto nicht lesbar:', e.message);
+    return send(ws, { type: 'konto', gestoert: true }); // Spielen geht trotzdem, dann eben als Gast
+  }
+  ws.user = user && { id: user.id, name: user.name };
+  ws.key = user ? key : null;
+  send(ws, { type: 'konto', name: user ? user.name : null });
+}
+
+async function konto(ws, m) {
+  if (!Object.hasOwn(KONTO, m.was)) return;
+  if (!['neu', 'anmelden'].includes(m.was) && !ws.user) throw new UserError('Melde dich bitte neu an.');
+  let r;
+  try { r = await KONTO[m.was](ws, m); } catch (e) {
+    if (e instanceof Konten.KontoError || e instanceof UserError) throw e;
+    console.error('Konto:', e.message);
+    throw new UserError('Die Konten sind gerade nicht erreichbar. Probier es in ein paar Sekunden noch einmal.');
+  }
+  ws.user = r.user;
+  if (r.key) ws.key = r.key;
+  if (!r.user) ws.key = null;
+  send(ws, { type: 'konto', name: r.user ? r.user.name : null, key: r.key });
+}
+
+/** Unter welchem Namen setzt sich jemand hin? Namen mit PIN sind für Gäste tabu. */
+async function tischName(ws, input) {
+  if (ws.user) return ws.user.name;
+  const name = cleanName(input);
+  let belegt = false;
+  try { belegt = await Konten.geschuetzt(name); } catch (e) { console.error('Konto nicht lesbar:', e.message); }
+  if (belegt) throw Object.assign(new UserError(`„${name}“ ist mit einer PIN geschützt. Melde dich an oder nimm einen anderen Namen.`), { pin: true });
+  return name;
+}
+
+/** Am Tisch: alle mit Konto. Auf der Startseite: nur man selbst. Dazu die eigenen letzten Partien. */
+async function statistik(ws) {
+  const leute = ws.room ? ws.room.seats.filter((s) => s && !s.bot) : ws.user ? [{ uid: ws.user.id, name: ws.user.name }] : [];
+  const list = await Store.stats(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
+  let ich = null;
+  if (ws.user) try { ich = await Store.auswertung(ws.user.id); } catch (e) { console.error('Verlauf nicht lesbar:', e.message); }
+  send(ws, { type: 'stats', durable: Store.durable, list, gaeste: leute.filter((s) => !s.uid).map((s) => s.name), konto: !!ws.user, ich });
+}
+
 async function handle(ws, m) {
+  if (m.type === 'hallo') return (ws.auth = hallo(ws, m.key));
+  if (ws.auth) await ws.auth;
   const fresh = ['create', 'join', 'resume'].includes(m.type);
   if (fresh) { dropClaim(ws); if (ws.room) ws.room.leave(ws); }
   const room = ws.room;
   switch (m.type) {
     case 'ping': return send(ws, { type: 'pong' });
     case 'create': {
-      const name = cleanName(m.name);
+      const name = await tischName(ws, m.name);
+      if (ws.readyState !== 1) return;
+      if (ws.room) ws.room.leave(ws);
       if (rooms.size >= 500) throw new UserError('Gerade sind zu viele Räume offen. Versuch es später noch einmal.');
       return new Room().addPlayer(ws, name, m.avatar);
     }
-    case 'join': { const name = cleanName(m.name); const r = await findRoom(ws, m.code); return ws.readyState === 1 ? r.join(ws, name, m.avatar) : undefined; }
+    case 'join': {
+      const r = await findRoom(ws, m.code), name = await tischName(ws, m.name);
+      if (ws.readyState !== 1) return;
+      if (ws.room) ws.room.leave(ws);
+      return r.join(ws, name, m.avatar);
+    }
     case 'resume': { const r = await findRoom(ws, m.code); return ws.readyState === 1 ? r.resume(ws, String(m.token)) : undefined; }
     case 'cancelClaim': return dropClaim(ws);
+    case 'konto': return konto(ws, m);
+    case 'stats': return statistik(ws);
   }
   if (!room) return;
   if (ACTIVE.includes(m.type)) room.comeBack(ws);
@@ -749,7 +834,6 @@ async function handle(ws, m) {
     case 'takeOver': return room.takeOver(ws);
     case 'stich': return room.stich(room.seatOf(ws), m.n);
     case 'emote': return room.emote(room.seatOf(ws), m.n);
-    case 'stats': { const list = await Store.stats(room.seats.filter((s) => s && !s.bot).map((s) => s.name)); return send(ws, { type: 'stats', durable: Store.durable, list }); }
     case 'toLobby': return room.toLobby(ws);
     case 'avatar': return room.setAvatar(ws, m.id);
     case 'addBot': return room.addBot(ws);
@@ -777,8 +861,8 @@ wss.on('connection', (ws) => {
     if (!m || typeof m !== 'object') return;
     try { await handle(ws, m); } catch (e) {
       if (e instanceof StoreError && m.type === 'resume') return ws.close(); // Browser versucht es gleich wieder
-      if (e instanceof RuleError || e instanceof UserError) {
-        send(ws, { type: 'error', message: e.message, home: m.type === 'resume' || m.type === 'join' || m.type === 'create' });
+      if (e instanceof RuleError || e instanceof UserError || e instanceof Konten.KontoError) {
+        send(ws, { type: 'error', message: e.message, pin: e.pin, home: m.type === 'resume' || m.type === 'join' || m.type === 'create' });
       } else console.error(e);
     }
   });

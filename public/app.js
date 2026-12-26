@@ -21,6 +21,7 @@ const store = {
 };
 let session = store.get('sessionStorage', 'watten');       // dieser Tab
 const saved = store.get('localStorage', 'watten');         // dieses Gerät
+let konto = store.get('localStorage', 'watten-konto');      // { name, key }, wenn auf diesem Gerät angemeldet
 function remember(s) { session = s; store.set('sessionStorage', 'watten', s); store.set('localStorage', 'watten', s); }
 
 /* ---------- Verbindung ---------- */
@@ -37,6 +38,7 @@ function connect(first) {
     retry = 0; lastPong = Date.now();
     $('offline').hidden = true;
     if (session && !outbox.some((m) => ['create', 'join', 'resume'].includes(m.type))) outbox.unshift({ type: 'resume', code: session.code, token: session.token });
+    if (konto) outbox.unshift({ type: 'hallo', key: konto.key });
     flush();
   };
   sock.onmessage = (e) => { lastPong = Date.now(); receive(JSON.parse(e.data)); };
@@ -70,7 +72,7 @@ window.addEventListener('online', wake);
 
 function receive(m) {
   switch (m.type) {
-    case 'joined': closeDialogs(); remember({ code: m.code, token: m.token, name: $('in-name').value.trim() || (session || saved || {}).name }); queue.length = 0; state = null; break;
+    case 'joined': closeDialogs(); remember({ code: m.code, token: m.token, name: (konto && konto.name) || $('in-name').value.trim() || (session || saved || {}).name }); queue.length = 0; state = null; break;
     case 'state': queue.push(m); pump(); break;
     case 'notice': notice(m); break;
     case 'nudge':
@@ -81,13 +83,14 @@ function receive(m) {
     case 'emote': showEmote(m); break;
     case 'stich': sagen(m.seat, [...ZEICHEN.STICH.saetze, ...ZEICHEN.STICH.antworten][m.n], ZEICHEN.STICH.dauer); break;
     case 'stats': showStats(m); break;
+    case 'konto': kontoStand(m); break;
     case 'claimWait': {
       const d = $('dlg-claim'); d.replaceChildren(el('h2', '', 'Kurz warten'), el('p', '', `${m.partner} muss bestätigen, dass du es bist.`));
       const b = el('button', 'btn', 'Abbrechen'); b.onclick = () => { send({ type: 'cancelClaim' }); d.close(); }; d.append(b);
       d.dataset.mode = 'wait'; if (!d.open) d.showModal(); break;
     }
     case 'error':
-      if (m.home) { closeDialogs(); goHome(m.message); } else { toast(m.message, 2200); if (state) renderAll(); }
+      if (m.home) { closeDialogs(); goHome(m.message); if (m.pin) openLogin($('in-name').value.trim(), m.message); } else { toast(m.message, 2200); if (state) renderAll(); }
       break;
     case 'replaced': wanted = false; ws = null; session = null; store.set('sessionStorage', 'watten', null); goHome('Du spielst jetzt in einem anderen Fenster weiter.', true); break;
   }
@@ -96,7 +99,7 @@ function receive(m) {
 /* ---------- Bildschirme ---------- */
 function show(id) { document.body.classList.toggle('playing', id === 'game'); for (const s of ['home', 'lobby', 'game']) $(s).hidden = s !== id; }
 function homeMsg(t) { $('home-msg').textContent = t || ''; }
-function closeDialogs() { for (const d of ['dlg-round', 'dlg-claim', 'dlg-menu', 'dlg-stats', 'dlg-rules', 'dlg-regeln', 'dlg-blatt', 'dlg-avatar']) if ($(d).open) $(d).close(); }
+function closeDialogs() { for (const d of ['dlg-round', 'dlg-claim', 'dlg-menu', 'dlg-stats', 'dlg-rules', 'dlg-regeln', 'dlg-blatt', 'dlg-avatar', 'dlg-login', 'dlg-konto']) if ($(d).open) $(d).close(); }
 function goHome(msg, keepSaved) {
   if (session && !keepSaved) store.set('localStorage', 'watten', null);
   session = null; store.set('sessionStorage', 'watten', null);
@@ -110,7 +113,7 @@ if (saved && saved.name) $('in-name').value = saved.name;
 if (urlCode) $('btn-join').classList.add('primary'), $('btn-create').classList.remove('primary');
 $('form-home').addEventListener('submit', (e) => {
   e.preventDefault();
-  const name = $('in-name').value.trim(), code = $('in-code').value.trim();
+  const name = konto ? konto.name : $('in-name').value.trim(), code = $('in-code').value.trim();
   const how = e.submitter ? e.submitter.value : (code ? 'join' : 'create');
   const join = how === 'join' || (document.activeElement === $('in-code') && code);
   if (join && code.length !== 5) { homeMsg('Der Einladungscode hat fünf Buchstaben.'); return; }
@@ -118,6 +121,74 @@ $('form-home').addEventListener('submit', (e) => {
   const avatar = store.get('localStorage', 'watten-figur');
   connect(join ? { type: 'join', name, code, avatar } : { type: 'create', name, avatar });
 });
+/* ---------- Konto: Name und PIN ---------- */
+function renderKonto() {
+  $('gast').hidden = !!konto; $('angemeldet').hidden = !konto; $('in-name').disabled = !!konto;
+  $('konto-name').textContent = konto ? konto.name : '';
+}
+function setKonto(k) { konto = k; store.set('localStorage', 'watten-konto', k); if (k) $('in-name').value = k.name; renderKonto(); }
+/** Der Server sagt nach dem Verbinden, ob die Anmeldung noch gilt und wie man gerade heißt. */
+function kontoStand(m) {
+  if (m.gestoert) { toast('Anmeldung gerade nicht erreichbar, neue Partien zählen nicht.', 3500); return; }
+  if (!konto) return;
+  if (!m.name) { setKonto(null); toast('Du bist abgemeldet. Melde dich mit deiner PIN neu an.', 3500); } else if (m.name !== konto.name) setKonto({ ...konto, name: m.name });
+}
+/** Eine Frage an den Server über eine eigene kurze Verbindung, unabhängig vom Tisch. */
+function frage(msg) {
+  return new Promise((ok, nein) => {
+    const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    const ende = (f, x) => { clearTimeout(t); s.onclose = null; s.close(); f(x); };
+    const t = setTimeout(() => ende(nein, new Error('Der Server antwortet nicht. Probier es gleich noch einmal.')), 20000);
+    let hallo = !!konto;
+    s.onopen = () => { if (konto) s.send(JSON.stringify({ type: 'hallo', key: konto.key })); s.send(JSON.stringify(msg)); };
+    s.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (hallo) { hallo = false; kontoStand(m); return; }
+      if (m.type === 'error') ende(nein, new Error(m.message)); else ende(ok, m);
+    };
+    s.onclose = () => ende(nein, new Error('Keine Verbindung zum Server. Probier es gleich noch einmal.'));
+  });
+}
+/** Eine noch offene Verbindung gehört zum alten Konto, die nächste meldet sich neu an. */
+function neuVerbinden() { if (!session && ws) { wanted = false; const s = ws; ws = null; s.close(); } }
+async function kontoFrage(form, msg, fertig) {
+  const p = form.querySelector('.kmsg'), knoepfe = [...form.querySelectorAll('button')];
+  p.textContent = ''; p.classList.remove('gut'); knoepfe.forEach((b) => { b.disabled = true; });
+  try { const m = await frage({ type: 'konto', ...msg }); neuVerbinden(); fertig(m, (t) => { p.textContent = t; p.classList.add('gut'); }); } catch (e) { p.textContent = e.message; }
+  knoepfe.forEach((b) => { b.disabled = false; });
+}
+function openLogin(name, msg) {
+  $('lg-name').value = name || ''; $('lg-pin').value = ''; $('form-login').querySelector('.kmsg').textContent = msg || '';
+  if (!$('dlg-login').open) $('dlg-login').showModal();
+  $(name ? 'lg-pin' : 'lg-name').focus();
+}
+$('btn-login').onclick = () => openLogin($('in-name').value.trim());
+$('form-login').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const was = e.submitter ? e.submitter.value : 'anmelden';
+  kontoFrage(e.target, { was, name: $('lg-name').value, pin: $('lg-pin').value }, (m) => {
+    setKonto({ name: m.name, key: m.key }); $('lg-pin').value = ''; $('dlg-login').close(); homeMsg('');
+    toast(was === 'neu' ? 'Der Name gehört jetzt dir' : `Servus ${m.name}`, 2200);
+  });
+});
+$('btn-konto').onclick = () => {
+  $('kt-name').value = konto.name; $('kt-alt').value = $('kt-neu').value = '';
+  $('dlg-konto').querySelectorAll('.kmsg').forEach((p) => { p.textContent = ''; });
+  $('dlg-konto').showModal();
+};
+$('form-name').addEventListener('submit', (e) => {
+  e.preventDefault();
+  kontoFrage(e.target, { was: 'name', name: $('kt-name').value }, (m, gut) => { setKonto({ ...konto, name: m.name }); $('kt-name').value = m.name; gut(`Du heißt jetzt ${m.name}.`); });
+});
+$('form-pin').addEventListener('submit', (e) => {
+  e.preventDefault();
+  kontoFrage(e.target, { was: 'pin', alt: $('kt-alt').value, pin: $('kt-neu').value }, (m, gut) => { $('kt-alt').value = $('kt-neu').value = ''; gut('Die neue PIN gilt.'); });
+});
+$('btn-abmelden').onclick = () => { frage({ type: 'konto', was: 'abmelden' }).catch(() => {}); setKonto(null); neuVerbinden(); $('dlg-konto').close(); };
+$('btn-meine').onclick = async () => { try { const m = await frage({ type: 'stats' }); $('dlg-konto').close(); showStats(m); } catch (e) { toast(e.message, 3000); } };
+document.querySelectorAll('dialog .zu').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
+renderKonto();
+
 $('btn-resume').onclick = () => { homeMsg('Verbinde …'); session = saved; connect({ type: 'resume', code: saved.code, token: saved.token }); };
 if (session) connect();
 else if (saved && saved.token && (!urlCode || urlCode === saved.code)) { $('btn-resume').hidden = false; $('btn-resume').textContent = `Am Tisch ${saved.code} weiterspielen`; }
@@ -512,16 +583,38 @@ $('btn-mute').onclick = () => { Klang.mute = !Klang.mute; renderMenu(); Klang.pl
 $('btn-safe').onclick = () => { safeTap = !safeTap; lifted = null; store.set('localStorage', 'watten-vertippschutz', safeTap || null); renderMenu(); if (state && state.game) renderHand([]); };
 $('btn-emute').onclick = () => { emoteMute = !emoteMute; store.set('localStorage', 'watten-emotes-stumm', emoteMute || null); renderMenu(); };
 $('btn-stats').onclick = $('btn-lobby-stats').onclick = () => send({ type: 'stats' });
+function verlaufZeigen(d, { partner, letzte }) {
+  if (!letzte.length) { d.append(el('p', 'small', 'Hier stehen bald deine letzten Partien.')); return; }
+  if (partner.length) {
+    const t = el('table', 'stats'), head = el('tr');
+    for (const h of ['Mit', 'Partien', 'Gewonnen']) head.append(el('th', '', h));
+    t.append(head);
+    for (const p of partner.slice(0, 8)) { const r = el('tr'); r.append(el('td', '', p.name), el('td', '', p.partien), el('td', '', `${p.siege} (${Math.round((p.siege / p.partien) * 100)} %)`)); t.append(r); }
+    d.append(el('h3', '', 'Mit wem du gewinnst'), t);
+  }
+  const ul = el('ul', 'verlauf');
+  for (const v of letzte) {
+    const li = el('li'), wann = new Date(v.zeit).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+    li.append(el('b', v.won ? 'sieg' : 'nied', `${v.won ? 'Gewonnen' : 'Verloren'} ${v.punkte.join(' : ')}`), el('span', '', wann), el('small', '', `${v.mit ? `mit ${v.mit} ` : ''}gegen ${v.gegen.join(' und ')}`));
+    ul.append(li);
+  }
+  d.append(el('h3', '', 'Deine letzten Partien'), ul);
+}
 function showStats(m) {
   const d = $('dlg-stats'), t = el('table', 'stats'), head = el('tr');
   for (const h of ['Name', 'Partien', 'Siege', 'Bummerl', 'Stiche']) head.append(el('th', '', h));
   t.append(head);
   for (const p of m.list) { const r = el('tr'); r.append(el('td', '', p.name), ...['partien', 'siege', 'bummerl', 'stiche'].map((k) => el('td', '', p[k]))); t.append(r); }
-  d.replaceChildren(el('h2', '', 'Statistik'), t);
+  d.replaceChildren(el('h2', '', 'Statistik'));
+  if (m.list.length) d.append(t);
+  if (m.gaeste.length) d.append(el('p', 'small', `Ohne Statistik, weil als Gast dabei: ${m.gaeste.join(', ')}.`));
+  if (!m.konto) d.append(el('p', 'small', 'Leg auf der Startseite Name und PIN fest, dann zählt auch deine.'));
+  if (m.ich) verlaufZeigen(d, m.ich);
   if (m.durable) d.append(el('p', 'small', 'Wird dauerhaft gespeichert.'));
   else d.append(el('p', 'small', 'Auf diesem kostenlosen Server geht die Statistik bei jedem Neustart verloren.'));
   const f = el('form'); f.method = 'dialog'; f.append(el('button', 'btn primary', 'Schließen')); d.append(f);
   if (!d.open) d.showModal();
+  d.scrollTop = 0;
 }
 
 /* ---------- Hinweise und große Momente ---------- */

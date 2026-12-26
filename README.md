@@ -74,6 +74,21 @@ In der Adresse steckt das Passwort deiner Datenbank. Trag sie nur bei Render ein
 
 Eine unterbrochene Partie lässt sich 14 Tage lang fortsetzen. Auf deinem eigenen PC brauchst du keine Datenbank, dort liegt alles im Ordner `data`.
 
+## Namen, PIN und Statistik
+
+- Auf der Startseite legt jeder unter **Mit PIN anmelden** einmal Name und PIN fest. Wer dabei genau seinen bisherigen Namen nimmt, bekommt seine alte Statistik mit. Groß und klein ist egal.
+- Danach merkt sich das Gerät die Anmeldung. Unter **Konto** lassen sich Name und PIN ändern, die Statistik bleibt.
+- Wer ohne PIN spielt, ist Gast und hat keine Statistik. Namen mit PIN können Gäste nicht verwenden.
+- Nach fünf falschen PINs ist das Anmelden für diesen Namen fünf Minuten gesperrt, danach jedes Mal doppelt so lang.
+
+**PIN vergessen:** Öffne bei Neon den **SQL Editor** und führ das aus, mit dem richtigen Namen in Kleinbuchstaben:
+
+```sql
+UPDATE watten_spieler SET pin = NULL WHERE schluessel = 'luisa';
+```
+
+Die nächste PIN, mit der sich jemand unter dem Namen anmeldet, gilt dann. Das sollte also gleich passieren.
+
 ## Regeln ändern
 
 Der Gastgeber wählt die Regeln am Tisch unter **Regeln ändern**, solange das Spiel nicht läuft. Voreingestellt sind die Hausregeln. Es gibt Vorlagen (Bayerisch bis 11, Tirol, Tirol kritisch, Südtirol mit Guatem) und einzelne Schalter für Punktzahl, Kritische, Weli, Guaten und Trumpfzwang. Vorlagen und Kartenstärken stehen in `public/regeln.js`, dort lassen sich auch weitere Vorlagen ergänzen.

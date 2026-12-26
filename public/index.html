@@ -16,8 +16,10 @@
   <div class="sheet">
   <button id="btn-resume" class="btn primary wide" hidden></button>
   <form id="form-home" autocomplete="off">
-    <label for="in-name">Dein Name</label>
+    <div id="gast"><label for="in-name">Dein Name</label>
     <input id="in-name" maxlength="16" required placeholder="Zum Beispiel Vroni">
+    <button type="button" id="btn-login" class="btn quiet">Mit PIN anmelden, damit deine Statistik zählt</button></div>
+    <div id="angemeldet" hidden><span>Du spielst als <strong id="konto-name"></strong></span><button type="button" id="btn-konto" class="btn">Konto</button></div>
     <button type="submit" id="btn-create" class="btn primary wide" value="create">Neuen Tisch aufmachen</button>
     <div class="or">oder an einen Tisch dazusetzen</div>
     <label for="in-code">Einladungscode</label>
@@ -88,6 +90,33 @@
 <dialog id="dlg-round"></dialog>
 <dialog id="dlg-claim"></dialog>
 <dialog id="dlg-stats"></dialog>
+<dialog id="dlg-login"><h2>Name und PIN</h2>
+  <p>Mit der PIN gehört der Name dir, und deine Statistik zählt auf jedem Gerät. Auf diesem Gerät brauchst du sie nur einmal.</p>
+  <form id="form-login" class="konto">
+    <label for="lg-name">Name</label><input id="lg-name" maxlength="16" required autocomplete="username">
+    <label for="lg-pin">PIN, vier Ziffern</label><input id="lg-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern" aria-describedby="lg-hint">
+    <p id="lg-hint" class="small">Nimm nicht die PIN von deiner Bankkarte oder deinem Handy.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn primary wide" value="anmelden">Anmelden</button>
+    <button type="submit" class="btn wide" value="neu">Zum ersten Mal hier: Name neu anlegen</button>
+    <button type="button" class="btn quiet zu">Abbrechen</button>
+  </form>
+</dialog>
+<dialog id="dlg-konto"><h2>Konto</h2>
+  <div class="stack"><button id="btn-meine" class="btn primary">Meine Statistik</button></div>
+  <form id="form-name" class="konto">
+    <label for="kt-name">Name</label><div class="row"><input id="kt-name" maxlength="16" required autocomplete="off"><button type="submit" class="btn">Ändern</button></div>
+    <p class="kmsg" role="alert"></p>
+  </form>
+  <details><summary>PIN ändern</summary><form id="form-pin" class="konto">
+    <label for="kt-alt">Alte PIN</label><input id="kt-alt" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern">
+    <label for="kt-neu">Neue PIN</label><input id="kt-neu" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password" title="Vier Ziffern">
+    <p class="small">Deine anderen Geräte müssen sich danach neu anmelden.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn">PIN ändern</button>
+  </form></details>
+  <div class="stack"><button id="btn-abmelden" class="btn">Auf diesem Gerät abmelden</button><button type="button" class="btn quiet zu">Schließen</button></div>
+</dialog>
 <dialog id="dlg-avatar"><h2>Wer willst du sein?</h2><div id="avatars" class="avatars"></div><form method="dialog"><button class="btn">Schließen</button></form></dialog>
 <dialog id="dlg-blatt"><h2>Welche Karten?</h2><div id="blaetter" class="vorlagen" role="group" aria-label="Kartendesign"></div><p class="small note">Gilt nur für dich. Die andern sehen ihr eigenes Design.</p><form method="dialog"><button class="btn primary wide">Fertig</button></form></dialog>
 <dialog id="dlg-menu">
