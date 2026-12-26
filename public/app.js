@@ -838,7 +838,12 @@ async function animate(e, next) {
       const to = base.children.length ? mid(slot) : { x: o.left + o.width / 2 + shift[0] * w, y: o.top + o.height / 2 + shift[1] * w * 1.765 };
       await move(flyer(Cards.svg(e.card), w), from, to, w, 380, { s0: pos ? 0.62 : 1, r1: rot });
       Klang.play('karte');
-      if (e.card === 'HK' && istKrit('HK', next.game)) moment(`<div class="gross max">${Cards.svg('HK')}<b>Der Max!</b></div>`);
+      if (istKrit(e.card, next.game)) {
+        const spitz = Cards.spitzname(e.card);
+        $('toast').classList.remove('on'); // eine Ansage auf einmal
+        if (e.card === 'HK') moment(`<div class="gross max">${Cards.svg('HK')}<b>${spitz || 'Der Max'}${spitz ? '' : '!'}</b>${spitz ? '<span>wurde gespielt!</span>' : ''}</div>`);
+        else if (spitz) toast(`${spitz} wurde gespielt!`, 1700);
+      }
       if (e.oder) toast('Trumpf oder Kritisch!', 1900);
       break;
     }

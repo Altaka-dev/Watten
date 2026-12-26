@@ -4,12 +4,12 @@
  * Jeder wählt sein Blatt selbst, die andern merken davon nichts.
  */
 const Cards = (() => {
-  const V = '?v=3'; // hochzählen, wenn Kartenbilder ausgetauscht werden, sonst zeigen Browser bis zu einen Tag die alten
-  // Blätter zur Auswahl. farben: welche Farben fertig sind. Der Rest zeigt das klassische Blatt.
-  // Der Weli kommt mit weli: true dazu, sobald runde/S6.webp da ist.
+  const V = '?v=5'; // hochzählen, wenn Kartenbilder ausgetauscht werden, sonst zeigen Browser bis zu einen Tag die alten
+  // Blätter zur Auswahl. farben: welche Farben fertig sind. Der Rest zeigt das klassische Blatt, auch der Weli bei weli: false.
+  // namen: So heißt eine Kritische in diesem Blatt, wenn sie gelegt wird. Überall sonst bleibt es bei Max, Bell und Spitz.
   const DECKS = {
     klassisch: { name: 'Klassisch', ordner: '', farben: 'EGHS', weli: true, schau: ['GO', 'HK', 'EA'] },
-    runde: { name: 'Unsere Runde', ordner: 'runde/', farben: 'HG', weli: false, schau: ['GO', 'HK', 'GK'] },
+    runde: { name: 'Freunde-Deck', ordner: 'runde/', farben: 'EGHS', weli: false, schau: ['SO', 'HK', 'HU'], namen: { HK: 'Der Tiger', S7: 'Flo', E7: 'Mika' } },
   };
   let deck = 'klassisch';
   try { const d = JSON.parse(localStorage.getItem('watten-blatt')); if (Object.hasOwn(DECKS, d)) deck = d; } catch { /* dann eben das klassische */ }
@@ -36,5 +36,5 @@ const Cards = (() => {
     blattLaden();
     for (const i of document.querySelectorAll('img.kb[data-c]')) i.src = url(i.dataset.c);
   }
-  return { DECKS, get deck() { return deck; }, waehle, url, SUIT, RANK, svg, back, icon, name, keep };
+  return { DECKS, get deck() { return deck; }, waehle, url, spitzname: (c) => (DECKS[deck].namen || {})[c] || null, SUIT, RANK, svg, back, icon, name, keep };
 })();

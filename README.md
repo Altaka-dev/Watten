@@ -54,7 +54,7 @@ Node.js von https://nodejs.org installieren, im Ordner `watten` ein Terminal öf
 
 - **Zeichen für Max, Bell und Spitz, Pausen, Emote-Texte:** alles in `public/zeichen.js`.
 - **Avatare:** Bilder in `public/avatare/`, Namen und Liste in `public/zeichen.js` unter `AVATARE`. Der Aufbau der Bilder ist dort beschrieben.
-- **Kartendesigns:** Das zweite Blatt liegt in `public/img/runde/`, gleiche Dateinamen, Verhältnis 340 zu 600. Kommt eine Farbe dazu, trag sie in `public/cards.js` bei `farben` ein. Fehlende Farben zeigen das klassische Blatt.
+- **Kartendesigns:** Das Freunde-Deck liegt in `public/img/runde/`, gleiche Dateinamen wie das klassische, Verhältnis 340 zu 600. Name, Reihenfolge und die Ansagen beim Legen (Tiger, Flo, Mika) stehen in `public/cards.js` bei `DECKS`. Rückseite und Weli kommen vom klassischen Deck.
 - **Kartenbilder, Tisch und Tafel:** `public/img/`. Gleicher Dateiname, dann wird das Bild ersetzt. Zähl danach in `public/cards.js` das `V` hoch, damit alle sofort die neuen Karten sehen.
 
 ## Partien und Statistik dauerhaft speichern (Neon, kostenlos)
