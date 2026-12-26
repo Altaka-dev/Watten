@@ -311,3 +311,16 @@ dialog .btn:not(.primary){background:#23150a14;color:var(--ink)}
 /* Alle drei Kritischen aufgelegt */
 .gross.drei{animation-duration:2.9s;gap:16px}.gross.drei b{font-size:clamp(48px,11vw,96px)}
 .reihe{display:flex;justify-content:center;gap:12px}.gross.drei .kb{width:min(130px,27vw)}
+
+/* Konto */
+#gast{display:grid;gap:8px}#angemeldet{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:18px}#angemeldet strong{color:var(--honey);overflow-wrap:anywhere}
+#gast[hidden],#angemeldet[hidden]{display:none}
+#dlg-login,#dlg-konto{width:min(440px,92vw)}
+dialog form.konto{display:grid;gap:8px;margin:0 0 14px}
+dialog .konto input,dialog .konto input:focus{background:#fff;border-color:#23150a55;min-width:0}
+.konto p{margin:0}.kmsg{color:var(--danger);font-weight:600}.kmsg:empty{display:none}.kmsg.gut{color:#1c6b34}
+dialog .btn.quiet{background:none;color:var(--ink)}
+#dlg-konto .stack{margin-bottom:14px}#dlg-konto summary{cursor:pointer;font-weight:600;padding:8px 0}
+#dlg-stats h3{margin:18px 0 6px;font-size:20px}
+.verlauf{list-style:none;margin:0 0 14px;padding:0;display:grid}.verlauf li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:7px 0;border-bottom:1px solid #23150a30}
+.verlauf b.sieg{color:#1c6b34}.verlauf b.nied{color:var(--danger)}.verlauf small{grid-column:1/3;font-size:14.5px;color:#5b4a35}

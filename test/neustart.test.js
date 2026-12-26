@@ -22,9 +22,9 @@ class C {
   of(t) { return this.log.filter((m) => m.type === t); }
   async until(f, ms = 15000) { const t = Date.now(); while (!f(this)) { if (Date.now() - t > ms) throw new Error('Zeit um: ' + f); await wait(15); } return this; }
 }
-async function table(names) {
+async function table(names, pin) {
   const cs = [];
-  for (const [i, n] of names.entries()) { const c = await new C().open(); cs.push(c); c.send(i ? { type: 'join', code: cs[0].key.code, name: n } : { type: 'create', name: n }); await c.until((x) => x.s); }
+  for (const [i, n] of names.entries()) { const c = await new C().open(); cs.push(c); if (pin) { c.send({ type: 'konto', was: 'neu', name: n, pin }); await c.until((x) => x.of('konto').length); } c.send(i ? { type: 'join', code: cs[0].key.code, name: n } : { type: 'create', name: n }); await c.until((x) => x.s); }
   return cs;
 }
 const uniq = Date.now().toString(36).slice(-5);
@@ -56,7 +56,7 @@ for (const sig of ['SIGTERM', 'SIGKILL']) {
     let srv = await boot({ IDLE_MS: '30000' });
     try {
       const names = ['Anna', 'Ben', 'Cilli', 'Dari'].map((n) => n + uniq + sig[4]);
-      const cs = await table(names);
+      const cs = await table(names, '1234');
       cs[0].send({ type: 'start' }); await Promise.all(cs.map((c) => c.until((x) => x.s.game)));
       const G = () => cs[0].s.game, on = async (seat, a) => { cs[seat].act(a); await wait(60); };
       await on(G().turn, { type: 'skipCut' });

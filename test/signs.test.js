@@ -48,6 +48,7 @@ test('Server: Deuten, Emotes, Bot-Vertretung, Wiederkommen, Statistik', { timeou
     const cs = [];
     for (const [i, n] of ['Anna', 'Ben', 'Cilli', 'Dari'].entries()) {
       const c = new C(); await c.open(); cs.push(c);
+      c.send({ type: 'konto', was: 'neu', name: n, pin: '1234' }); await c.until((x) => x.of('konto').length);
       c.send(i ? { type: 'join', code: cs[0].key.code, name: n } : { type: 'create', name: n });
       await c.until((x) => x.s);
     }
@@ -117,7 +118,7 @@ test('Server: Deuten, Emotes, Bot-Vertretung, Wiederkommen, Statistik', { timeou
     assert.ok(stiche >= 3);
     await wait(1200);
     srv.kill('SIGTERM'); await wait(400); srv = await boot(); // Neustart: Werte sind noch da
-    const n = new C(); await n.open(); n.send({ type: 'create', name: 'anna' }); await n.until((c) => c.s); n.send({ type: 'stats' }); await n.until((c) => c.of('stats').length);
+    const n = new C(); await n.open(); n.send({ type: 'konto', was: 'anmelden', name: 'anna', pin: '1234' }); await n.until((c) => c.of('konto').length); n.send({ type: 'create', name: 'egal' }); await n.until((c) => c.s); n.send({ type: 'stats' }); await n.until((c) => c.of('stats').length);
     assert.equal(n.of('stats')[0].list[0].stiche, cs[0].of('stats')[0].list.find((e) => e.name === 'Anna').stiche);
 
     // Zu zweit gibt es kein Deuten
