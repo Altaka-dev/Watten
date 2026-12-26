@@ -16,10 +16,8 @@
   <div class="sheet">
   <button id="btn-resume" class="btn primary wide" hidden></button>
   <form id="form-home" autocomplete="off">
-    <div id="gast"><label for="in-name">Dein Name</label>
+    <label for="in-name">Dein Name</label>
     <input id="in-name" maxlength="16" required placeholder="Zum Beispiel Vroni">
-    <button type="button" id="btn-login" class="btn quiet">Mit PIN anmelden, damit deine Statistik zählt</button></div>
-    <div id="angemeldet" hidden><span>Du spielst als <strong id="konto-name"></strong></span><button type="button" id="btn-konto" class="btn">Konto</button></div>
     <button type="submit" id="btn-create" class="btn primary wide" value="create">Neuen Tisch aufmachen</button>
     <div class="or">oder an einen Tisch dazusetzen</div>
     <label for="in-code">Einladungscode</label>
@@ -75,8 +73,9 @@
     <div id="panel" class="panel"></div>
     <div class="hand" id="hand"></div>
     <div class="me"><div class="seat s0" id="seat0"></div><div class="krits" id="krits" role="group" aria-label="Kritische deuten"></div></div>
-    <div class="tools"><button id="btn-emote" class="tool" aria-label="Emote schicken" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3c5.5 0 10 3.600 10 8s-4.500 8-10 8c-1 0-2-.1-3-.4L4 21l1.200-4.200C3.200 15.300 2 13.200 2 11c0-4.400 4.500-8 10-8z"/><path d="M8 10v.1M16 10v.1M8.500 13.500c2 2 5 2 7 0"/></svg></button><button id="btn-menu" class="tool" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+    <div class="tools"><button id="btn-stich" class="tool wort" aria-label="Mit dem Partner absprechen, wer den Stich macht" aria-expanded="false">Stich</button><button id="btn-emote" class="tool" aria-label="Emote schicken" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3c5.5 0 10 3.600 10 8s-4.500 8-10 8c-1 0-2-.1-3-.4L4 21l1.200-4.200C3.200 15.300 2 13.200 2 11c0-4.400 4.500-8 10-8z"/><path d="M8 10v.1M16 10v.1M8.500 13.500c2 2 5 2 7 0"/></svg></button><button id="btn-menu" class="tool" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
     <div id="emotes" class="emotes" hidden></div>
+    <div id="stiche" class="emotes stiche" role="group" aria-label="Absprache zum Stich" hidden></div>
   </section>
 </main>
 
@@ -89,33 +88,6 @@
 <dialog id="dlg-round"></dialog>
 <dialog id="dlg-claim"></dialog>
 <dialog id="dlg-stats"></dialog>
-<dialog id="dlg-login"><h2>Name und PIN</h2>
-  <p>Mit der PIN gehört der Name dir, und deine Statistik zählt auf jedem Gerät. Auf diesem Gerät brauchst du sie nur einmal.</p>
-  <form id="form-login" class="konto">
-    <label for="lg-name">Name</label><input id="lg-name" maxlength="16" required autocomplete="username">
-    <label for="lg-pin">PIN, vier Ziffern</label><input id="lg-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern" aria-describedby="lg-hint">
-    <p id="lg-hint" class="small">Nimm nicht die PIN von deiner Bankkarte oder deinem Handy.</p>
-    <p class="kmsg" role="alert"></p>
-    <button type="submit" class="btn primary wide" value="anmelden">Anmelden</button>
-    <button type="submit" class="btn wide" value="neu">Zum ersten Mal hier: Name neu anlegen</button>
-    <button type="button" class="btn quiet zu">Abbrechen</button>
-  </form>
-</dialog>
-<dialog id="dlg-konto"><h2>Konto</h2>
-  <div class="stack"><button id="btn-meine" class="btn primary">Meine Statistik</button></div>
-  <form id="form-name" class="konto">
-    <label for="kt-name">Name</label><div class="row"><input id="kt-name" maxlength="16" required autocomplete="off"><button type="submit" class="btn">Ändern</button></div>
-    <p class="kmsg" role="alert"></p>
-  </form>
-  <details><summary>PIN ändern</summary><form id="form-pin" class="konto">
-    <label for="kt-alt">Alte PIN</label><input id="kt-alt" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern">
-    <label for="kt-neu">Neue PIN</label><input id="kt-neu" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password" title="Vier Ziffern">
-    <p class="small">Deine anderen Geräte müssen sich danach neu anmelden.</p>
-    <p class="kmsg" role="alert"></p>
-    <button type="submit" class="btn">PIN ändern</button>
-  </form></details>
-  <div class="stack"><button id="btn-abmelden" class="btn">Auf diesem Gerät abmelden</button><button type="button" class="btn quiet zu">Schließen</button></div>
-</dialog>
 <dialog id="dlg-avatar"><h2>Wer willst du sein?</h2><div id="avatars" class="avatars"></div><form method="dialog"><button class="btn">Schließen</button></form></dialog>
 <dialog id="dlg-blatt"><h2>Welche Karten?</h2><div id="blaetter" class="vorlagen" role="group" aria-label="Kartendesign"></div><p class="small note">Gilt nur für dich. Die andern sehen ihr eigenes Design.</p><form method="dialog"><button class="btn primary wide">Fertig</button></form></dialog>
 <dialog id="dlg-menu">
@@ -145,6 +117,7 @@
   <p id="rt-gestrichen"></p>
   <p><b>Hinschmeißen:</b> Wer schlechte Karten hat, kann jederzeit hinschmeißen. Die Gegner gewinnen die Runde und bekommen den aktuellen Rundenwert.</p>
   <p id="rt-deuten"></p>
+  <p id="rt-absprache"></p>
   <p><b>Zu zweit:</b> Gleiche Regeln, nur eins gegen eins: Der eine gibt und sagt den Trumpf, der andere hebt ab, sagt den Schlag und spielt aus.</p>
   <p id="rt-bummerl"></p>
   <form method="dialog"><button class="btn primary">Schließen</button></form>

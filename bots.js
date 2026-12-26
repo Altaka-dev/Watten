@@ -52,13 +52,24 @@ function signPower(k) {
   return k.haubi ? 900 : k.schlaege ? 800 : 0;
 }
 
-function choosePlay(v, intel = {}) {
+function choosePlay(v, intel = {}, auftrag = null) {
   const power = (c, led) => strength(c, led, v.trumpf, v.schlag, v.rules);
   const cheap = (list) => list.slice().sort((a, b) => power(a, null) - power(b, null) || RANKS.indexOf(a[1]) - RANKS.indexOf(b[1]));
   const cards = cheap(v.legal);
   const strong = cards[cards.length - 1];
   const partner = v.n === 4 ? (v.seat + 2) % 4 : null;
   const pal = partner === null ? 0 : signPower(intel[partner]);
+  // Absprache mit dem Partner für diesen Stich
+  const palLiegt = v.trick.some((t) => t.seat === partner);
+  if (auftrag === 'spar' && !palLiegt) return cards[0];
+  if (auftrag === 'mach') {
+    // Holen, aber nicht mehr hergeben als nötig: die kleinste Karte, die wahrscheinlich reicht
+    const ls = v.trick.length ? v.trick[0].card[0] : null, hoch = Math.max(0, ...v.trick.map((t) => power(t.card, ls)));
+    const holt = cards.filter((c) => power(c, ls) > hoch).sort((a, b) => power(a, ls) - power(b, ls));
+    if (v.trick.length && !holt.length) return cards[0];
+    if (v.trick.length === v.n - 1) return holt[0];
+    return holt.find((c) => power(c, ls) >= 800) || holt[holt.length - 1] || strong;
+  }
   if (!v.trick.length) {
     // Partner hat etwas Starkes gedeutet und ich nicht: klein anspielen und ihn machen lassen
     if (pal >= 900 && power(strong, null) < 900 && !(v.trickNo === 1 && cards.includes(v.haubi))) return cards[0];
@@ -87,7 +98,7 @@ function choosePlay(v, intel = {}) {
  * v: Sicht des Spielers. partnerHuman: Ein verbundener Mensch im Team trifft die Teamentscheidungen.
  * memo: Notizzettel des Bots für die laufende Runde.
  */
-function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
+function decide(v, { partnerHuman = false, memo = {}, intel = {}, auftrag = null } = {}) {
   const me = v.seat, team = teamOf(me), n = v.n;
   if (memo.round !== v.roundNo) { for (const k of Object.keys(memo)) delete memo[k]; memo.round = v.roundNo; }
   const mine = v.turn === me;
@@ -142,7 +153,7 @@ function decide(v, { partnerHuman = false, memo = {}, intel = {} } = {}) {
         memo.asked = v.trickNo;
         if (v.value < 6 && margin() > 0.45 && chance(0.6)) return { type: 'raise' };
       }
-      return { type: 'play', card: choosePlay(v, intel) };
+      return { type: 'play', card: choosePlay(v, intel, auftrag) };
     case 'roundEnd':
     case 'gameEnd': return v.ready.includes(me) ? null : { type: 'ready' };
     default: return null;
@@ -155,4 +166,13 @@ function rate(v) {
   return own >= need * 0.72 ? 0 : own >= need * 0.38 ? 1 : 2;
 }
 
-module.exports = { decide, rate, NAMES };
+/** Antwort auf „Kannst du?“: Habe ich eine Karte, die diesen Stich wahrscheinlich holt? */
+function kann(v) {
+  const led = v.trick.length ? v.trick[0].card[0] : null, p = (c) => strength(c, led || c[0], v.trumpf, v.schlag, v.rules);
+  const hoch = Math.max(0, ...v.trick.map((t) => p(t.card)));
+  // Beim Partner als Letztem reicht jede höhere Karte, sonst muss es mindestens ein Schlag sein
+  const erlaubt = v.legal.length ? v.legal : v.hand;
+  return erlaubt.some((c) => p(c) > hoch && (v.trick.length === v.n - 1 || p(c) >= 800));
+}
+
+module.exports = { decide, rate, kann, NAMES };

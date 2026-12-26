@@ -21,7 +21,6 @@ const store = {
 };
 let session = store.get('sessionStorage', 'watten');       // dieser Tab
 const saved = store.get('localStorage', 'watten');         // dieses Gerät
-let konto = store.get('localStorage', 'watten-konto');      // { name, key }, wenn auf diesem Gerät angemeldet
 function remember(s) { session = s; store.set('sessionStorage', 'watten', s); store.set('localStorage', 'watten', s); }
 
 /* ---------- Verbindung ---------- */
@@ -38,7 +37,6 @@ function connect(first) {
     retry = 0; lastPong = Date.now();
     $('offline').hidden = true;
     if (session && !outbox.some((m) => ['create', 'join', 'resume'].includes(m.type))) outbox.unshift({ type: 'resume', code: session.code, token: session.token });
-    if (konto) outbox.unshift({ type: 'hallo', key: konto.key });
     flush();
   };
   sock.onmessage = (e) => { lastPong = Date.now(); receive(JSON.parse(e.data)); };
@@ -72,7 +70,7 @@ window.addEventListener('online', wake);
 
 function receive(m) {
   switch (m.type) {
-    case 'joined': closeDialogs(); remember({ code: m.code, token: m.token, name: (konto && konto.name) || $('in-name').value.trim() || (session || saved || {}).name }); queue.length = 0; state = null; break;
+    case 'joined': closeDialogs(); remember({ code: m.code, token: m.token, name: $('in-name').value.trim() || (session || saved || {}).name }); queue.length = 0; state = null; break;
     case 'state': queue.push(m); pump(); break;
     case 'notice': notice(m); break;
     case 'nudge':
@@ -81,15 +79,15 @@ function receive(m) {
       break;
     case 'sign': { const d = state && state.game && seatDom[posOf(m.seat)]; if (d && d.fig) Figuren.sign(d.fig, m); break; }
     case 'emote': showEmote(m); break;
+    case 'stich': sagen(m.seat, [...ZEICHEN.STICH.saetze, ...ZEICHEN.STICH.antworten][m.n], ZEICHEN.STICH.dauer); break;
     case 'stats': showStats(m); break;
-    case 'konto': kontoStand(m); break;
     case 'claimWait': {
       const d = $('dlg-claim'); d.replaceChildren(el('h2', '', 'Kurz warten'), el('p', '', `${m.partner} muss bestätigen, dass du es bist.`));
       const b = el('button', 'btn', 'Abbrechen'); b.onclick = () => { send({ type: 'cancelClaim' }); d.close(); }; d.append(b);
       d.dataset.mode = 'wait'; if (!d.open) d.showModal(); break;
     }
     case 'error':
-      if (m.home) { closeDialogs(); goHome(m.message); if (m.pin) openLogin($('in-name').value.trim(), m.message); } else { toast(m.message, 2200); if (state) renderAll(); }
+      if (m.home) { closeDialogs(); goHome(m.message); } else { toast(m.message, 2200); if (state) renderAll(); }
       break;
     case 'replaced': wanted = false; ws = null; session = null; store.set('sessionStorage', 'watten', null); goHome('Du spielst jetzt in einem anderen Fenster weiter.', true); break;
   }
@@ -98,7 +96,7 @@ function receive(m) {
 /* ---------- Bildschirme ---------- */
 function show(id) { document.body.classList.toggle('playing', id === 'game'); for (const s of ['home', 'lobby', 'game']) $(s).hidden = s !== id; }
 function homeMsg(t) { $('home-msg').textContent = t || ''; }
-function closeDialogs() { for (const d of ['dlg-round', 'dlg-claim', 'dlg-menu', 'dlg-stats', 'dlg-rules', 'dlg-regeln', 'dlg-blatt', 'dlg-avatar', 'dlg-login', 'dlg-konto']) if ($(d).open) $(d).close(); }
+function closeDialogs() { for (const d of ['dlg-round', 'dlg-claim', 'dlg-menu', 'dlg-stats', 'dlg-rules', 'dlg-regeln', 'dlg-blatt', 'dlg-avatar']) if ($(d).open) $(d).close(); }
 function goHome(msg, keepSaved) {
   if (session && !keepSaved) store.set('localStorage', 'watten', null);
   session = null; store.set('sessionStorage', 'watten', null);
@@ -112,7 +110,7 @@ if (saved && saved.name) $('in-name').value = saved.name;
 if (urlCode) $('btn-join').classList.add('primary'), $('btn-create').classList.remove('primary');
 $('form-home').addEventListener('submit', (e) => {
   e.preventDefault();
-  const name = konto ? konto.name : $('in-name').value.trim(), code = $('in-code').value.trim();
+  const name = $('in-name').value.trim(), code = $('in-code').value.trim();
   const how = e.submitter ? e.submitter.value : (code ? 'join' : 'create');
   const join = how === 'join' || (document.activeElement === $('in-code') && code);
   if (join && code.length !== 5) { homeMsg('Der Einladungscode hat fünf Buchstaben.'); return; }
@@ -120,74 +118,6 @@ $('form-home').addEventListener('submit', (e) => {
   const avatar = store.get('localStorage', 'watten-figur');
   connect(join ? { type: 'join', name, code, avatar } : { type: 'create', name, avatar });
 });
-/* ---------- Konto: Name und PIN ---------- */
-function renderKonto() {
-  $('gast').hidden = !!konto; $('angemeldet').hidden = !konto; $('in-name').disabled = !!konto;
-  $('konto-name').textContent = konto ? konto.name : '';
-}
-function setKonto(k) { konto = k; store.set('localStorage', 'watten-konto', k); if (k) $('in-name').value = k.name; renderKonto(); }
-/** Der Server sagt nach dem Verbinden, ob die Anmeldung noch gilt und wie man gerade heißt. */
-function kontoStand(m) {
-  if (m.gestoert) { toast('Anmeldung gerade nicht erreichbar, neue Partien zählen nicht.', 3500); return; }
-  if (!konto) return;
-  if (!m.name) { setKonto(null); toast('Du bist abgemeldet. Melde dich mit deiner PIN neu an.', 3500); } else if (m.name !== konto.name) setKonto({ ...konto, name: m.name });
-}
-/** Eine Frage an den Server über eine eigene kurze Verbindung, unabhängig vom Tisch. */
-function frage(msg) {
-  return new Promise((ok, nein) => {
-    const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    const ende = (f, x) => { clearTimeout(t); s.onclose = null; s.close(); f(x); };
-    const t = setTimeout(() => ende(nein, new Error('Der Server antwortet nicht. Probier es gleich noch einmal.')), 20000);
-    let hallo = !!konto;
-    s.onopen = () => { if (konto) s.send(JSON.stringify({ type: 'hallo', key: konto.key })); s.send(JSON.stringify(msg)); };
-    s.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      if (hallo) { hallo = false; kontoStand(m); return; }
-      if (m.type === 'error') ende(nein, new Error(m.message)); else ende(ok, m);
-    };
-    s.onclose = () => ende(nein, new Error('Keine Verbindung zum Server. Probier es gleich noch einmal.'));
-  });
-}
-/** Eine noch offene Verbindung gehört zum alten Konto, die nächste meldet sich neu an. */
-function neuVerbinden() { if (!session && ws) { wanted = false; const s = ws; ws = null; s.close(); } }
-async function kontoFrage(form, msg, fertig) {
-  const p = form.querySelector('.kmsg'), knoepfe = [...form.querySelectorAll('button')];
-  p.textContent = ''; p.classList.remove('gut'); knoepfe.forEach((b) => { b.disabled = true; });
-  try { const m = await frage({ type: 'konto', ...msg }); neuVerbinden(); fertig(m, (t) => { p.textContent = t; p.classList.add('gut'); }); } catch (e) { p.textContent = e.message; }
-  knoepfe.forEach((b) => { b.disabled = false; });
-}
-function openLogin(name, msg) {
-  $('lg-name').value = name || ''; $('lg-pin').value = ''; $('form-login').querySelector('.kmsg').textContent = msg || '';
-  if (!$('dlg-login').open) $('dlg-login').showModal();
-  $(name ? 'lg-pin' : 'lg-name').focus();
-}
-$('btn-login').onclick = () => openLogin($('in-name').value.trim());
-$('form-login').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const was = e.submitter ? e.submitter.value : 'anmelden';
-  kontoFrage(e.target, { was, name: $('lg-name').value, pin: $('lg-pin').value }, (m) => {
-    setKonto({ name: m.name, key: m.key }); $('lg-pin').value = ''; $('dlg-login').close(); homeMsg('');
-    toast(was === 'neu' ? 'Der Name gehört jetzt dir' : `Servus ${m.name}`, 2200);
-  });
-});
-$('btn-konto').onclick = () => {
-  $('kt-name').value = konto.name; $('kt-alt').value = $('kt-neu').value = '';
-  $('dlg-konto').querySelectorAll('.kmsg').forEach((p) => { p.textContent = ''; });
-  $('dlg-konto').showModal();
-};
-$('form-name').addEventListener('submit', (e) => {
-  e.preventDefault();
-  kontoFrage(e.target, { was: 'name', name: $('kt-name').value }, (m, gut) => { setKonto({ ...konto, name: m.name }); $('kt-name').value = m.name; gut(`Du heißt jetzt ${m.name}.`); });
-});
-$('form-pin').addEventListener('submit', (e) => {
-  e.preventDefault();
-  kontoFrage(e.target, { was: 'pin', alt: $('kt-alt').value, pin: $('kt-neu').value }, (m, gut) => { $('kt-alt').value = $('kt-neu').value = ''; gut('Die neue PIN gilt.'); });
-});
-$('btn-abmelden').onclick = () => { frage({ type: 'konto', was: 'abmelden' }).catch(() => {}); setKonto(null); neuVerbinden(); $('dlg-konto').close(); };
-$('btn-meine').onclick = async () => { try { const m = await frage({ type: 'stats' }); $('dlg-konto').close(); showStats(m); } catch (e) { toast(e.message, 3000); } };
-document.querySelectorAll('dialog .zu').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
-renderKonto();
-
 $('btn-resume').onclick = () => { homeMsg('Verbinde …'); session = saved; connect({ type: 'resume', code: saved.code, token: saved.token }); };
 if (session) connect();
 else if (saved && saved.token && (!urlCode || urlCode === saved.code)) { $('btn-resume').hidden = false; $('btn-resume').textContent = `Am Tisch ${saved.code} weiterspielen`; }
@@ -251,6 +181,7 @@ function regelText(r) {
     zwang: r.zwang === 'haubi' ? ['Trumpf-Oder', `Eröffnet der ${h.replace('Rechter', 'Rechte')} den ersten Stich, müssen alle anderen Trumpf${krit.length ? ' oder eine Kritische' : ''} spielen. Wer das nicht hat, spielt, was er will. Wird er weggestochen, dürfen alle danach frei spielen. Sonst gilt freie Kartenwahl.`]
       : ['Trumpf zugeben', `Wird Trumpf ausgespielt, musst du Trumpf zugeben, wenn du einen hast. Stattdessen darfst du immer einen Schlag${krit.length ? ' oder eine Kritische' : ''} spielen. Kommt eine andere Karte, gilt freie Kartenwahl.`],
     gestrichen: ['Gestrichen', `Ab ${r.punkte - 2} Punkten entscheidet das Team nach der Ansage, ob es spielt. Geht es, bekommen die Gegner 2 Punkte. Spielt es, zählt die Runde 3, und es wird nicht geboten.`],
+    absprache: ['Absprechen', 'Zu viert könnt ihr euch über den Knopf „Stich“ ausmachen, wer den Stich macht: „Ich mach ihn!“, „Mach du!“ oder „Kannst du?“. Alle hören mit, niemand muss sich daran halten, und bluffen ist erlaubt.'],
     drei: ['Alle drei Kritischen', !krit.length ? '' : `Wer ${kritListe(krit)} zusammen auf der Hand hat, legt sie sofort offen auf den Tisch und gewinnt die Runde. Das zählt immer 2 Punkte. Wer nichts ansagt, legt erst auf, wenn er seine Karten anschauen darf.`],
     deuten: ['Deuten', `Rechte Schulter (die mit der goldenen Klappe): Ich habe den ${h.replace('Rechter', 'Rechten')}. Linke Schulter ein- bis dreimal: so viele weitere Schläge. ${krit.length ? `Kussmund: ${KRIT[krit[0]]}. Rechtes Auge: ${KRIT[krit[1]]}. Linkes Auge: ${KRIT[krit[2]]}. ` : ''}Nach oben schauen: gar nichts. Tippe dazu auf die Schultern deiner Figur oder auf ${krit.length ? 'die Knöpfe' : 'den Knopf'} daneben. Alle sehen es, und bluffen ist erlaubt.`],
     bummerl: ['Bummerl', `Wer eine Partie bis ${r.punkte} verliert, bekommt ein Bummerl, und es geht bei null weiter. Wer zuerst die eingestellte Zahl an Bummerln hat, hat das Spiel verloren.`],
@@ -515,10 +446,19 @@ let emoteMute = !!store.get('localStorage', 'watten-emotes-stumm'), emoteUntil =
 function showEmote(m) {
   if (emoteMute || !state || !state.game) return;
   const d = seatDom[posOf(m.seat)], e = ZEICHEN.EMOTES[m.n]; if (!d || !e) return;
-  const b = d.bubble; b.classList.toggle('pic', !!e.bild);
-  if (e.bild) { b.innerHTML = EmoteBilder[e.bild]; b.setAttribute('aria-label', e.name); } else { b.textContent = e.text; b.removeAttribute('aria-label'); }
+  if (!e.bild) return sagen(m.seat, e.text, ZEICHEN.EMOTE_DAUER);
+  const b = d.bubble; b.innerHTML = EmoteBilder[e.bild]; b.setAttribute('aria-label', e.name); b.classList.add('pic');
+  blase(d, ZEICHEN.EMOTE_DAUER);
+}
+function sagen(seat, text, ms) {
+  const d = state && state.game && seatDom[posOf(seat)]; if (!d || !text) return;
+  d.bubble.classList.remove('pic'); d.bubble.removeAttribute('aria-label'); d.bubble.textContent = text;
+  blase(d, ms);
+}
+function blase(d, ms) {
+  const b = d.bubble;
   b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
-  clearTimeout(d.bt); d.bt = setTimeout(() => { b.hidden = true; }, ZEICHEN.EMOTE_DAUER);
+  clearTimeout(d.bt); d.bt = setTimeout(() => { b.hidden = true; }, ms);
 }
 function closeEmotes() { $('emotes').hidden = true; $('btn-emote').setAttribute('aria-expanded', 'false'); }
 ZEICHEN.EMOTES.forEach((e, n) => {
@@ -531,8 +471,32 @@ ZEICHEN.EMOTES.forEach((e, n) => {
   };
   $('emotes').append(b);
 });
-$('btn-emote').onclick = () => { const o = $('emotes').hidden; $('emotes').hidden = !o; $('btn-emote').setAttribute('aria-expanded', String(o)); };
+$('btn-emote').onclick = () => { stichKlappe(false); const o = $('emotes').hidden; $('emotes').hidden = !o; $('btn-emote').setAttribute('aria-expanded', String(o)); };
 document.addEventListener('pointerdown', (e) => { if (!$('emotes').hidden && !e.target.closest('#emotes,#btn-emote')) closeEmotes(); });
+
+/* ---------- Absprache zum Stich ---------- */
+let stichUntil = 0;
+const stichKlappe = (auf) => { $('stiche').hidden = !auf; $('btn-stich').setAttribute('aria-expanded', String(auf)); };
+const stichKnoepfe = ZEICHEN.STICH.saetze.map((t, n) => {
+  const b = el('button', 'emo', t);
+  b.onclick = () => {
+    stichKlappe(false); if (Date.now() < stichUntil) return;
+    stichUntil = Date.now() + ZEICHEN.STICH.pause + 100;
+    send({ type: 'stich', n }); renderStich(); setTimeout(renderStich, ZEICHEN.STICH.pause + 120);
+  };
+  $('stiche').append(b); return b;
+});
+function renderStich() {
+  const g = state && state.game; if (!g) return;
+  const me = state.seat, liegt = (s) => g.trick.some((t) => t.seat === s);
+  $('btn-stich').hidden = two();
+  const geht = g.phase === 'play' && !g.bid && Date.now() >= stichUntil && !state.players[me].standin;
+  stichKnoepfe.forEach((b, n) => { b.disabled = !geht || liegt(n === 0 ? me : (me + 2) % 4); });
+  $('btn-stich').disabled = stichKnoepfe.every((b) => b.disabled);
+  if ($('btn-stich').disabled) stichKlappe(false);
+}
+$('btn-stich').onclick = () => { closeEmotes(); stichKlappe($('stiche').hidden); };
+document.addEventListener('pointerdown', (e) => { if (!$('stiche').hidden && !e.target.closest('#stiche,#btn-stich')) stichKlappe(false); });
 
 /* ---------- Menü, Ton, Statistik ---------- */
 function renderMenu() {
@@ -548,38 +512,16 @@ $('btn-mute').onclick = () => { Klang.mute = !Klang.mute; renderMenu(); Klang.pl
 $('btn-safe').onclick = () => { safeTap = !safeTap; lifted = null; store.set('localStorage', 'watten-vertippschutz', safeTap || null); renderMenu(); if (state && state.game) renderHand([]); };
 $('btn-emute').onclick = () => { emoteMute = !emoteMute; store.set('localStorage', 'watten-emotes-stumm', emoteMute || null); renderMenu(); };
 $('btn-stats').onclick = $('btn-lobby-stats').onclick = () => send({ type: 'stats' });
-function verlaufZeigen(d, { partner, letzte }) {
-  if (!letzte.length) { d.append(el('p', 'small', 'Hier stehen bald deine letzten Partien.')); return; }
-  if (partner.length) {
-    const t = el('table', 'stats'), head = el('tr');
-    for (const h of ['Mit', 'Partien', 'Gewonnen']) head.append(el('th', '', h));
-    t.append(head);
-    for (const p of partner.slice(0, 8)) { const r = el('tr'); r.append(el('td', '', p.name), el('td', '', p.partien), el('td', '', `${p.siege} (${Math.round((p.siege / p.partien) * 100)} %)`)); t.append(r); }
-    d.append(el('h3', '', 'Mit wem du gewinnst'), t);
-  }
-  const ul = el('ul', 'verlauf');
-  for (const v of letzte) {
-    const li = el('li'), wann = new Date(v.zeit).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
-    li.append(el('b', v.won ? 'sieg' : 'nied', `${v.won ? 'Gewonnen' : 'Verloren'} ${v.punkte.join(' : ')}`), el('span', '', wann), el('small', '', `${v.mit ? `mit ${v.mit} ` : ''}gegen ${v.gegen.join(' und ')}`));
-    ul.append(li);
-  }
-  d.append(el('h3', '', 'Deine letzten Partien'), ul);
-}
 function showStats(m) {
   const d = $('dlg-stats'), t = el('table', 'stats'), head = el('tr');
   for (const h of ['Name', 'Partien', 'Siege', 'Bummerl', 'Stiche']) head.append(el('th', '', h));
   t.append(head);
   for (const p of m.list) { const r = el('tr'); r.append(el('td', '', p.name), ...['partien', 'siege', 'bummerl', 'stiche'].map((k) => el('td', '', p[k]))); t.append(r); }
-  d.replaceChildren(el('h2', '', 'Statistik'));
-  if (m.list.length) d.append(t);
-  if (m.gaeste.length) d.append(el('p', 'small', `Ohne Statistik, weil als Gast dabei: ${m.gaeste.join(', ')}.`));
-  if (!m.konto) d.append(el('p', 'small', 'Leg auf der Startseite Name und PIN fest, dann zählt auch deine.'));
-  if (m.ich) verlaufZeigen(d, m.ich);
+  d.replaceChildren(el('h2', '', 'Statistik'), t);
   if (m.durable) d.append(el('p', 'small', 'Wird dauerhaft gespeichert.'));
   else d.append(el('p', 'small', 'Auf diesem kostenlosen Server geht die Statistik bei jedem Neustart verloren.'));
   const f = el('form'); f.method = 'dialog'; f.append(el('button', 'btn primary', 'Schließen')); d.append(f);
   if (!d.open) d.showModal();
-  d.scrollTop = 0;
 }
 
 /* ---------- Hinweise und große Momente ---------- */
@@ -760,6 +702,12 @@ function renderPanel() {
       break;
     case 'trickEnd': text = g.winner === me ? 'Der Stich gehört dir.' : `Der Stich geht an ${nm(g.winner)}.`; break;
   }
+  // Der Partner fragt „Kannst du?“
+  if (state.frage && state.frage.to === me && g.phase === 'play' && !g.bid) {
+    text = `${nm(state.frage.from)} fragt: Kannst du den Stich holen?${mine ? ' Du bist dran.' : ''}`;
+    box.replaceChildren(); // Bieten und Hinschmeißen kommen nach der Antwort zurück
+    ZEICHEN.STICH.antworten.forEach((t, n) => btn(t.replace('!', ''), 'antwort', () => send({ type: 'stich', n: 3 + n })));
+  }
   // Verträumt: Die andern dürfen einen Bot einwechseln, der Vertretene kann jederzeit zurück
   if (state.players[me].standin) {
     text = 'Ein Bot spielt gerade für dich.';
@@ -768,6 +716,7 @@ function renderPanel() {
     btn(`Bot für ${state.idle.map((i) => nm(i)).join(' und ')}`, 'stups', () => send({ type: 'takeOver' }));
   }
   status.textContent = text; status.classList.toggle('mine', myMove(g));
+  renderStich();
 }
 
 const kritListe = (cs) => cs.map((c) => KRIT[c]).join(', ').replace(/, ([^,]+)$/, ' und $1');

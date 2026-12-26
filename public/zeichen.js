@@ -24,6 +24,13 @@
       antworten: ['Gut', 'Geht so', 'Schlecht'],
       alleSehenEs: false, // true: Frage und Antwort sieht der ganze Tisch
     },
+    // Absprache zum laufenden Stich, zu viert. Alle am Tisch sehen sie, bluffen ist erlaubt.
+    STICH: {
+      saetze: ['Ich mach ihn!', 'Mach du!', 'Kannst du?'],
+      antworten: ['Ja!', 'Nein!'],
+      dauer: 3500,        // so lange steht die Sprechblase
+      pause: 2000,        // Pause bis zum nächsten Satz
+    },
     DAUER: 1000,          // ein einzelnes Zeichen (ein Zucken, ein Zwinkern)
     PAUSE: 2500,          // Pause danach
     TIPP_WARTEN: 500,     // so lange nach dem letzten Tippen wird gesendet

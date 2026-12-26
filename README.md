@@ -54,6 +54,7 @@ Node.js von https://nodejs.org installieren, im Ordner `watten` ein Terminal öf
 
 - **Zeichen für Max, Bell und Spitz, Pausen, Emote-Texte:** alles in `public/zeichen.js`.
 - **Avatare:** Bilder in `public/avatare/`, Namen und Liste in `public/zeichen.js` unter `AVATARE`. Der Aufbau der Bilder ist dort beschrieben.
+- **Absprache zum Stich:** Die Sätze, die Dauer der Sprechblase und die Pause stehen in `public/zeichen.js` bei `STICH`.
 - **Kartendesigns:** Das Freunde-Deck liegt in `public/img/runde/`, gleiche Dateinamen wie das klassische, Verhältnis 340 zu 600. Name, Reihenfolge und die Ansagen beim Legen (Tiger, Flo, Mika) stehen in `public/cards.js` bei `DECKS`. Rückseite und Weli kommen vom klassischen Deck.
 - **Kartenbilder, Tisch und Tafel:** `public/img/`. Gleicher Dateiname, dann wird das Bild ersetzt. Zähl danach in `public/cards.js` das `V` hoch, damit alle sofort die neuen Karten sehen.
 
@@ -72,21 +73,6 @@ Zur Kontrolle: Im Spiel steht unter **Menü, Statistik** jetzt „Wird dauerhaft
 In der Adresse steckt das Passwort deiner Datenbank. Trag sie nur bei Render ein, nicht bei GitHub, und schick sie niemandem.
 
 Eine unterbrochene Partie lässt sich 14 Tage lang fortsetzen. Auf deinem eigenen PC brauchst du keine Datenbank, dort liegt alles im Ordner `data`.
-
-## Namen, PIN und Statistik
-
-- Auf der Startseite legt jeder unter **Mit PIN anmelden** einmal Name und PIN fest. Wer dabei genau seinen bisherigen Namen nimmt, bekommt seine alte Statistik mit. Groß und klein ist egal.
-- Danach merkt sich das Gerät die Anmeldung. Unter **Konto** lassen sich Name und PIN ändern, die Statistik bleibt.
-- Wer ohne PIN spielt, ist Gast und hat keine Statistik. Namen mit PIN können Gäste nicht verwenden.
-- Nach fünf falschen PINs ist das Anmelden für diesen Namen fünf Minuten gesperrt, danach jedes Mal doppelt so lang.
-
-**PIN vergessen:** Öffne bei Neon den **SQL Editor** und führ das aus, mit dem richtigen Namen in Kleinbuchstaben:
-
-```sql
-UPDATE watten_spieler SET pin = NULL WHERE schluessel = 'luisa';
-```
-
-Die nächste PIN, mit der sich jemand unter dem Namen anmeldet, gilt dann. Das sollte also gleich passieren.
 
 ## Regeln ändern
 
