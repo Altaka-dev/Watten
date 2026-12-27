@@ -10,7 +10,7 @@ const K = (s) => s.split(' ').filter(Boolean);
 function spiel(haende, trumpf, { rules, ansagen } = {}) {
   const fest = [...haende.flatMap(K), ...K(trumpf || '')];
   assert.equal(new Set(fest).size, fest.length, 'Karte doppelt im Test');
-  const g = new Game({ players: haende.length, geber: 0, runde: K(haende[0]).length, rules, deck: [...fest, ...R.DECK.filter((c) => !fest.includes(c))] });
+  const g = new Game({ players: haende.length, geber: 0, runde: K(haende[0]).length, rules: { eins: false, hellsehen: false, ...rules }, deck: [...fest, ...R.DECK.filter((c) => !fest.includes(c))] });
   if (ansagen) for (const [k, z] of ansagen.entries()) g.act((k + 1) % g.n, { type: 'ansage', zahl: z });
   return g;
 }
@@ -24,6 +24,7 @@ test('60 Karten, Rundenzahl je Spielerzahl, kurze Partie, Spielerzahl', () => {
   assert.equal(new Set(R.DECK).size, 60);
   assert.deepEqual([3, 4, 5, 6].map((n) => R.runden(n)), [20, 15, 12, 10]);
   assert.deepEqual([3, 4, 5, 6].map((n) => R.runden(n, R.pruefen({ laenge: 'kurz' }))), [8, 8, 8, 8]);
+  assert.deepEqual(R.STANDARD, { ansage: 'offen', eins: true, hellsehen: true, laenge: 'alle' });
   for (const n of [2, 7]) assert.throws(() => new Game({ players: n }), /drei bis sechs/);
   assert.equal(new Set(R.DECK.map(R.datei)).size, 60); assert.equal(R.datei('G13'), 'gruen-13'); assert.equal(R.datei('Z2'), 'zauberer-2');
 });

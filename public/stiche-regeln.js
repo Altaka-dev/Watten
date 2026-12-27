@@ -32,8 +32,8 @@
   /* Der erste Wert ist jeweils der Standard. */
   const SCHALTER = [
     { id: 'ansage', name: 'Ansage', werte: [['offen', 'Offen der Reihe nach'], ['verdeckt', 'Verdeckt, alle gleichzeitig aufgedeckt'], ['geheim', 'Geheim bis zum Rundenende']] },
-    { id: 'eins', name: 'Plus/minus Eins', werte: [[false, 'Aus'], [true, 'An']] },
-    { id: 'hellsehen', name: 'Hellsehen in Runde 1', werte: [[false, 'Aus'], [true, 'An']] },
+    { id: 'eins', name: 'Plus/minus Eins', werte: [[true, 'An'], [false, 'Aus']] },
+    { id: 'hellsehen', name: 'Hellsehen in Runde 1', werte: [[true, 'An'], [false, 'Aus']] },
     { id: 'laenge', name: 'Länge', werte: [['alle', 'Alle Runden'], ['kurz', 'Kurz, nur 8 Runden']] },
   ];
   const STANDARD = Object.fromEntries(SCHALTER.map((s) => [s.id, s.werte[0][0]]));

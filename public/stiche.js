@@ -227,7 +227,8 @@ function renderRegeln() {
       const b = el('button', `btn${r[s.id] === wert ? ' an' : ''}`, name);
       b.type = 'button'; b.setAttribute('aria-pressed', String(r[s.id] === wert)); b.dataset.k = s.id + wert;
       if (s.id === 'eins' && wert && r.ansage !== 'offen') { b.disabled = true; b.title = 'Nur bei offener Ansage'; }
-      b.onclick = () => send({ type: 'rules', rules: { ...r, [s.id]: wert } }); row.append(b);
+      // Zurück zur offenen Ansage: Plus/minus Eins kommt wieder wie voreingestellt
+      b.onclick = () => send({ type: 'rules', rules: { ...r, ...(s.id === 'ansage' && r.ansage !== 'offen' ? { eins: true } : {}), [s.id]: wert } }); row.append(b);
     }
     return w;
   }));
