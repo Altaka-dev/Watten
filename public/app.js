@@ -420,7 +420,7 @@ function renderAnsage() {
   const g = state.game, box = $('ansage'); box.replaceChildren();
   const dl = el('dl');
   const row = (k, v, icon) => { const d = el('div'), dd = el('dd'); if (icon) dd.innerHTML = icon; dd.append(v); d.append(el('dt', '', k), dd); dl.append(d); };
-  row('Trumpf', g.trumpf ? Cards.SUIT[g.trumpf] : 'noch offen', g.trumpf ? Cards.icon(g.trumpf) : '');
+  row('Farbe', g.trumpf ? Cards.SUIT[g.trumpf] : 'noch offen', g.trumpf ? Cards.icon(g.trumpf) : '');
   row('Schlag', g.schlag ? Cards.RANK[g.schlag] : 'noch offen');
   if (g.guater) row('Guater', Cards.name(g.guater));
   const mini = el('div', 'mini');
@@ -537,7 +537,7 @@ ZEICHEN.EMOTES.forEach((e, n) => {
   const b = el('button', 'emo'); if (e.bild) { b.innerHTML = EmoteBilder[e.bild]; b.setAttribute('aria-label', e.name); } else b.textContent = e.text;
   b.onclick = () => {
     closeEmotes(); if (Date.now() < emoteUntil) return;
-    emoteUntil = Date.now() + ZEICHEN.EMOTE_DAUER + ZEICHEN.EMOTE_PAUSE + 100;
+    emoteUntil = Date.now() + ZEICHEN.EMOTE_PAUSE + 100;
     send({ type: 'emote', n }); $('btn-emote').disabled = true;
     setTimeout(() => { $('btn-emote').disabled = false; }, emoteUntil - Date.now());
   };
@@ -671,9 +671,12 @@ function tapCard(b, card, run) {
   };
 }
 
+let warVerdeckt = 0; // so viele eigene Karten lagen zuletzt noch verdeckt
 function renderHand(events) {
   const g = state.game, box = $('hand'); box.replaceChildren();
-  box.classList.toggle('deal', events.some((e) => e.t === 'deal' || (e.t === 'schoenere' && e.packets.some((p) => p.seat === state.seat)) || (e.t === 'trumpf' && ![g.schlagSeat, g.trumpfSeat].includes(state.seat))));
+  box.classList.toggle('deal', events.some((e) => e.t === 'deal' || (e.t === 'schoenere' && e.packets.some((p) => p.seat === state.seat)) || (['schlag', 'trumpf'].includes(e.t) && warVerdeckt > 0 && !g.hidden)));
+  if (box.classList.contains('deal') && !g.hidden) Klang.play('auffaechern');
+  warVerdeckt = g.hidden;
   const myTurn = g.phase === 'play' && g.turn === state.seat && !g.bid;
   const say = g.turn === state.seat && ['schlag', 'trumpf'].includes(g.phase) && !g.offer ? g.phase : null;
   box.classList.toggle('say', !!say);
@@ -699,7 +702,7 @@ function renderHand(events) {
     else { b.disabled = true; if (myTurn) b.classList.add('no'); }
     box.append(b);
   }
-  // Wer nichts ansagt, sieht sein Blatt erst nach der Ansage. Der Server schickt vorher nur die Anzahl.
+  // Wer nichts ansagt, sieht sein Blatt erst nach der Ansage seines Partners. Der Server schickt vorher nur die Anzahl.
   for (let k = 0; k < g.hidden; k++) { const b = el('div', 'card'); b.innerHTML = Cards.back; fan(b, g.hand.length + k); box.append(b); }
   box.setAttribute('aria-label', g.hidden ? `${g.hidden} verdeckte Karten` : 'Deine Karten');
 }
@@ -739,7 +742,7 @@ function renderPanel() {
     case 'trumpf': {
       const o = g.offer;
       if (o) {
-        const what = o.type === 'tausch' ? 'Schlag und Trumpf tauschen' : 'beide fünf neue Karten';
+        const what = o.type === 'tausch' ? 'Schlag und Farbe tauschen' : 'beide fünf neue Karten';
         const again = g.schlag ? ' Der Schlag wird dann neu angesagt.' : '';
         if (o.to === me) {
           text = `${nm(o.from)} bietet dir ${OFFER[o.type]} an: ${what}.${again}`;
@@ -748,11 +751,11 @@ function renderPanel() {
         } else text = `${o.from === me ? 'Du bietest' : nm(o.from) + ' bietet'} ${OFFER[o.type]} an. ${nm(o.to)} überlegt.`;
         break;
       }
-      if (g.phase === 'trumpf') text = mine ? `Schlag ist ${Cards.RANK[g.schlag]}. Tippe auf die Karte, deren Farbe Trumpf wird.` : `${who} sagt den Trumpf an.`;
+      if (g.phase === 'trumpf') text = mine ? `Schlag ist ${Cards.RANK[g.schlag]}. Tippe auf die Karte, deren Farbe du ansagst.` : `${who} sagt die Farbe an.`;
       else if (mine) text = 'Tippe auf die Karte, deren Schlag du ansagst.';
-      else if (g.trumpfSeat === me) text = `${who} sagt den Schlag an, dann du den Trumpf.`;
+      else if (g.trumpfSeat === me) text = `${who} sagt den Schlag an, dann du die Farbe.`;
       else text = `${who} sagt den Schlag an.`;
-      if (g.hidden) text += ' Dein Blatt siehst du nach der Ansage.';
+      if (g.hidden) text += g.turn === (me + 2) % 4 ? ' Danach siehst du dein Blatt.' : ` Dein Blatt siehst du, sobald ${nm((me + 2) % 4)} angesagt hat.`;
       for (const t of g.offers) btn(`${OFFER[t]} anbieten`, '', () => act({ type: 'offer', offer: t }));
       break;
     }
@@ -848,6 +851,7 @@ function renderRound() {
     if (part && state.host) b('Spiel beenden, zurück zum Tisch', '', () => { lock(); send({ type: 'toLobby' }); });
   }
   d.append(row);
+  if (!d.open && won) Klang.play('punkte');
   if (!d.open) d.showModal();
 }
 
@@ -889,6 +893,7 @@ async function shuffleAnim(c, w, times) {
 }
 async function dealAnim(packets, next, c, w) {
   for (const p of packets) {
+    if (p.n) Klang.play('geben');
     const tp = posOf(p.seat, next), jobs = [];
     for (let i = 0; i < p.n; i++) jobs.push(move(flyer(Cards.back, w), c, { x: handSpot(tp).x + (i - (p.n - 1) / 2) * (tp ? 8 : w * 0.6), y: handSpot(tp).y }, w, 300, { delay: i * 50, s1: tp ? 0.62 : 1 }));
     await Promise.all(jobs);
@@ -911,6 +916,7 @@ async function animate(e, next) {
       break;
     }
     case 'cut': {
+      Klang.play('abheben');
       const pile = $('pile'), n = next.game.deckCount;
       $('panel').replaceChildren();
       pile.className = 'pile'; pile.replaceChildren(pack('bot', n - e.pos), pack('top', e.pos));
@@ -920,6 +926,7 @@ async function animate(e, next) {
     case 'peekEnd': {
       if (e.took) {
         toast(du ? 'Du nimmst die Kritische' : `${who} nimmt eine Kritische`);
+        Klang.play('geben');
         const w = cw(), p = $('pile').querySelector('.top');
         if (p) await move(flyer(Cards.back, w), mid(rect(p)), handSpot(pos), w, 550, { r0: 9, s1: pos ? 0.62 : 1 });
       } else if (!e.quiet) toast(e.found ? `${who} lässt die Kritische liegen` : 'Keine Kritische');
@@ -959,10 +966,10 @@ async function animate(e, next) {
       await wait(2900); break;
     case 'throwIn': toast(`${who} schmeißt hin`, 1600); await wait(1100); break;
     case 'schlag': toast(`${who} ${du ? 'sagst' : 'sagt'}: ${Cards.RANK[e.rank]}`); await wait(500); break;
-    case 'trumpf': toast(`${who} ${du ? 'sagst' : 'sagt'}: ${Cards.SUIT[e.suit]} ist Trumpf`); await wait(500); break;
+    case 'trumpf': toast(`${who} ${du ? 'sagst' : 'sagt'}: ${Cards.SUIT[e.suit]}`); await wait(500); break;
     case 'decide': toast(e.play ? `${who} ${du ? 'sagst' : 'sagt'}: Wir spielen` : `${who} ${du ? 'gehst' : 'geht'}`); await wait(500); break;
-    case 'raise': Klang.play('klopfen'); toast(`${who} ${du ? 'bietest' : 'bietet'} ${e.value}`); break;
-    case 'hold': toast(`${who} ${du ? 'hältst' : 'hält'}, zählt ${e.value}`); break;
+    case 'raise': Klang.play('bieten'); toast(`${who} ${du ? 'bietest' : 'bietet'} ${e.value}`); break;
+    case 'hold': Klang.play('halten'); toast(`${who} ${du ? 'hältst' : 'hält'}, zählt ${e.value}`); break;
     case 'fold': toast(`${who} ${du ? 'gehst' : 'geht'}`); await wait(900); break;
     case 'play': {
       const w = cw(), slot = rect(document.querySelector('.slot.p' + pos));

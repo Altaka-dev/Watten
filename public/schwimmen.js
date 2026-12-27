@@ -493,7 +493,7 @@ ZEICHEN.EMOTES.forEach((e, n) => {
   const b = el('button', 'emo'); if (e.bild) { b.innerHTML = EmoteBilder[e.bild]; b.setAttribute('aria-label', e.name); } else b.textContent = e.text;
   b.onclick = () => {
     closeEmotes(); if (Date.now() < emoteUntil) return;
-    emoteUntil = Date.now() + ZEICHEN.EMOTE_DAUER + ZEICHEN.EMOTE_PAUSE + 100;
+    emoteUntil = Date.now() + ZEICHEN.EMOTE_PAUSE + 100;
     send({ type: 'emote', n }); $('btn-emote').disabled = true;
     setTimeout(() => { $('btn-emote').disabled = false; }, emoteUntil - Date.now());
   };
@@ -592,6 +592,7 @@ async function animate(e, next) {
       if (calm.matches) { state = { ...next, game: { ...next.game, leben: e.leben } }; break; }
       const w = mw() * 0.8, c = mid(rect($('mitte'))), i = e.aktive.indexOf(e.geber), folge = [...e.aktive.slice(i + 1), ...e.aktive.slice(0, i + 1)];
       await wait(350);
+      folge.forEach((_, k) => setTimeout(() => Klang.play('geben'), k * 130));
       await Promise.all([...folge.map((s, k) => { const z = s === next.seat ? mid(rect($('hand2'))) : mid(rect(sitze[s].fig)); return [0, 1, 2].map((j) => move(flyer(Cards.back, w), c, { x: z.x + (j - 1) * w * 0.35, y: z.y }, w, 380, { delay: k * 130 + j * 40, s1: s === next.seat ? 1.1 : 0.5, fade: s !== next.seat, r1: (j - 1) * 8 })); }).flat()]);
       // Ab hier so zeigen, wie es gleich weitergeht, damit ein sofortiges 31 von der richtigen Hand kommt
       state = { ...next, game: { ...next.game, phase: 'austeilen', turn: null, leben: e.leben, ergebnis: null, verdeckt: next.game.verdeckt } };
@@ -604,7 +605,7 @@ blase(e.seat, e.behalten ? 'Behalte ich!' : 'Ich nehm das andere!', 1800);
     case 'tausch': {
       const w = mw(), n = e.nimmt.length, ziel = rect($('mitte'));
       const platz = (j) => (n === 1 ? inMitte(e.nimmt[0]) : { x: ziel.left + ziel.width * ((j + 0.5) / 3), y: ziel.top + ziel.height / 2 });
-      Klang.play('karte');
+      Klang.play('geben');
       if (calm.matches) break;
       const jobs = [...e.gibt.map((c, j) => [c, ort(e.seat, c), platz(j), du ? 1 : 0.55, 1]), ...e.nimmt.map((c, j) => [c, inMitte(c), du ? (n === 1 ? ort(e.seat, e.gibt[0]) : ort(e.seat, e.gibt[j])) : ort(e.seat, c), 1, du ? 1 : 0.55])];
       const weg = [...document.querySelectorAll('#mitte .karte,#hand2 .karte')].filter((b) => e.nimmt.includes(b.dataset.c) || (du && e.gibt.includes(b.dataset.c)));

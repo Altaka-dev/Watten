@@ -214,7 +214,7 @@ test('Nach der Schlag-Ansage: Schlagtausch und Schönere gehen noch, der Schlag 
   }
 });
 
-test('Wer nichts ansagt, sieht sein Blatt erst nach Schlag und Trumpf', () => {
+test('Wer nichts ansagt, sieht sein Blatt, sobald der Partner angesagt hat', () => {
   const g = new Game({ dealer: 0 }); // Ansager: 1 (Schlag) und 0 (Trumpf)
   const rest = newDeck().filter((c) => !isKritisch(c));
   g.deck = ['HK', ...rest, 'S7', 'E7'];
@@ -228,8 +228,14 @@ test('Wer nichts ansagt, sieht sein Blatt erst nach Schlag und Trumpf', () => {
     for (const s of [2, 3]) for (const c of g.hands[s].slice(g.taken[s])) assert.ok(!JSON.stringify(g.view(s)).includes(`"${c}"`));
   };
   check();
-  g.act(1, { type: 'schlag', card: g.hands[1][0] }); check();
-  g.act(0, { type: 'offer', offer: 'schoenere' }); g.act(1, { type: 'accept' }); check();
+  g.act(1, { type: 'schlag', card: g.hands[1][0] });
+  const partner = () => { // 3 ist der Partner vom Schlag-Ansager, 2 der vom Geber
+    assert.deepEqual([0, 1, 2, 3].map((s) => g.view(s).hidden), [0, 0, 5, 0]);
+    assert.deepEqual(g.view(3).hand, g.hands[3]);
+    for (const c of g.hands[2]) assert.ok(!JSON.stringify(g.view(2)).includes(`"${c}"`));
+  };
+  partner();
+  g.act(0, { type: 'offer', offer: 'schoenere' }); g.act(1, { type: 'accept' }); partner(); // einmal gesehen bleibt gesehen
   g.act(1, { type: 'schlag', card: g.hands[1][0] });
   g.act(0, { type: 'trumpf', card: g.hands[0][0] });
   for (const s of [0, 1, 2, 3]) { assert.equal(g.view(s).hidden, 0); assert.deepEqual(g.view(s).hand, g.hands[s]); }

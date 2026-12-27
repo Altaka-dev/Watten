@@ -52,8 +52,8 @@ test('Seiten, Einladungslinks und Verwechslung der Spiele', { timeout: 30000 }, 
   const srv = await boot();
   try {
     const get = (p) => fetch(`http://127.0.0.1:${PORT}${p}`, { redirect: 'manual' });
-    assert.match(await (await get('/')).text(), /Was spielen wir/);
-    assert.match(await (await get('/watten')).text(), /<h1>Watten/); assert.match(await (await get('/schwimmen')).text(), /<h1>Schwimmen/);
+    assert.match(await (await get('/')).text(), /<title>Kartenrunde/);
+    assert.match(await (await get('/watten')).text(), /<h1>Watten/); assert.match(await (await get('/schwimmen')).text(), /alt="Schwimmen"/);
     const [s] = await tisch(['Anna']), w = await neu(); w.send({ type: 'create', name: 'Ben' }); await w.until((x) => x.s);
     assert.equal(s.s.spiel, 'schwimmen'); assert.equal(s.s.players.length, 8); assert.equal(w.s.size, 4);
     assert.equal((await get(`/?tisch=${s.key.code}`)).headers.get('location'), `/schwimmen?tisch=${s.key.code}`);

@@ -1,4 +1,4 @@
-# Watten und Schwimmen online stellen (kostenlos, ohne IT-Kenntnisse)
+# Kartenspiele online stellen (kostenlos, ohne IT-Kenntnisse)
 
 Du brauchst dafür zwei kostenlose Konten: GitHub (dort liegen die Dateien) und Render (dort läuft das Spiel).
 
@@ -30,9 +30,9 @@ Zur Kontrolle: `package.json`, `server.js` und der Ordner `public` stehen direkt
 
 Einer öffnet die Adresse, macht einen Tisch auf und schickt den Einladungslink an die andern. Am Tisch stellt er ein, ob ihr zu zweit oder zu viert spielt und auf wie viele Bummerl. Freie Plätze lassen sich mit Bots füllen.
 
-## Zwei Spiele, eine Adresse
+## Mehrere Spiele, eine Adresse
 
-Auf der Startseite wählt man **Watten** oder **Schwimmen**. Name, PIN und Figur gelten für beide, die Statistik ist getrennt. Einladungslinks führen immer gleich zum richtigen Spiel. Bei Schwimmen spielen zwei bis acht Leute. Leere Plätze am Tisch fallen beim Start einfach weg, oder der Gastgeber setzt Bots dazu.
+Auf der Startseite wählt man **Watten**, **Schwimmen** oder das **Stich-Ansage-Spiel**. Name, PIN und Figur gelten für alle, die Statistik ist getrennt. Einladungslinks führen immer gleich zum richtigen Spiel. Bei Schwimmen spielen zwei bis acht Leute. Leere Plätze am Tisch fallen beim Start einfach weg, oder der Gastgeber setzt Bots dazu.
 
 ## Gut zu wissen
 
@@ -99,8 +99,21 @@ Die nächste PIN, mit der sich jemand unter dem Namen anmeldet, gilt dann. Das s
 - Kartenwerte und Schalter stehen in `public/schwimmen-regeln.js`, der Ablauf in `schwimmen/engine.js`, dort auch die Wartezeiten bei `ZEIT`.
 - Wie mutig Bots klopfen, steht in `schwimmen/bots.js` bei `KLOPFEN`: kleinere Zahlen, mutigere Bots.
 
+## Stich-Ansage-Spiel anpassen
+
+- **Name ändern:** Der angezeigte Name steht nur in `public/stiche-regeln.js` in der Zeile `const NAME = …`.
+- **Eigene Kartenbilder:** kommen in den Ordner `public/img/stiche`, als `.webp` mit 351 x 450 Punkten. Die Dateinamen stehen dort in `LIESMICH.txt`. Fehlt ein Bild, zeigt das Spiel den Platzhalter.
+- Regeln wählt der Gastgeber am Tisch. Der Ablauf steht in `stiche/engine.js`, dort auch die Wartezeiten bei `ZEIT`.
+
 ## Regeln ändern (Watten)
 
 Der Gastgeber wählt die Regeln am Tisch unter **Regeln ändern**, solange das Spiel nicht läuft. Voreingestellt sind die Hausregeln. Es gibt Vorlagen (Bayerisch bis 11, Tirol, Tirol kritisch, Südtirol mit Guatem) und einzelne Schalter für Punktzahl, Kritische, Weli, Guaten und Trumpfzwang. Vorlagen und Kartenstärken stehen in `public/regeln.js`, dort lassen sich auch weitere Vorlagen ergänzen.
 
 Rundenwerte, der Abstand für Gestrichen und die Bummerl-Voreinstellung stehen oben in `engine.js` unter `RULES`. Wie die Bots spielen, steht in `bots.js`. `npm test` prüft danach das Regelwerk.
+
+## Musik und Bilder austauschen
+
+- Musik und Sprüche liegen in `public/ton/`: `wizard-1.mp3` und `wizard-2.mp3` (Wizard, im Wechsel), `entspannt.mp3` (Watten und Schwimmen), `zauberer.mp3` (bei jedem Zauberer). Zum Austauschen eine MP3 mit demselben Namen hineinlegen.
+- Karten- und Chipgeräusche liegen in `public/ton/karten/` (aus „Casino Audio“ von Kenney, kenney.nl, frei nutzbar, CC0).
+- Die Startseite „Kartenrunde“ nutzt die Bilder `public/img/start-….webp`, die Karten in den Kacheln sind die echten Spielkarten.
+- Die 40 runden Figuren für Wizard stehen in `public/img/stiche-figuren.webp`, ihre Namen in `public/stiche-regeln.js`.

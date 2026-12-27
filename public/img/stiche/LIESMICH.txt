@@ -1,0 +1,14 @@
+Die Kartenbilder für das Stich-Ansage-Spiel.
+
+Format: .webp, 351 x 450 Punkte, alles klein geschrieben, keine Umlaute.
+Namen:  rot-1.webp bis rot-13.webp, ebenso blau-, gruen- und gelb-
+        zauberer-1.webp bis zauberer-4.webp
+        narr-1.webp bis narr-4.webp
+        rueckseite.webp (fehlt noch, bis dahin zeichnet das Spiel eine)
+
+Zahl und Symbol gehören links oben auf jedes Bild. Fehlt ein Bild, zeigt das Spiel den Platzhalter.
+
+Tische (liegen eine Ebene höher im Ordner img):
+stiche-tisch.webp und stiche-tisch-hoch.webp (quer und hochkant), stiche-pergament.webp (Punktezettel)
+schwimmen-tisch.webp und schwimmen-tisch-hoch.webp, schwimmen-schriftzug.webp (Startseite), schwimmen-schriftzug-matt.webp (auf dem Tisch)
+Eigene Rückseite für die Wizard-Karten: hier als rueckseite.webp ablegen.

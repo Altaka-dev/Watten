@@ -23,10 +23,20 @@ const ROOM_TTL = 2 * 3600_000;    // leere Räume nach 2 Stunden aus dem Arbeits
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
 };
 
-const SEITEN = { '/': '/start.html', '/watten': '/index.html', '/schwimmen': '/schwimmen.html' };
+const SEITEN = { '/': '/start.html', '/watten': '/index.html', '/schwimmen': '/schwimmen.html', '/stiche': '/stiche.html' };
+
+/** Welche eigenen Kartenbilder liegen schon im Ordner? Für die andern zeigt der Browser den Platzhalter. */
+function kartenbilder(res) {
+  const dir = path.join(PUBLIC, 'img', 'stiche');
+  fs.readdir(dir, (err, namen) => {
+    const liste = {};
+    for (const n of err ? [] : namen) if (n.endsWith('.webp')) try { liste[n.slice(0, -5)] = Math.round(fs.statSync(path.join(dir, n)).mtimeMs / 1000); } catch { /* gerade gelöscht */ }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' }).end(JSON.stringify(liste));
+  });
+}
 
 const server = http.createServer((req, res) => {
   let p;
@@ -37,6 +47,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(302, { Location: `/${rooms.get(code)?.spiel || 'watten'}?tisch=${encodeURIComponent(code.slice(0, 5))}`, 'Cache-Control': 'no-store' }).end();
     return;
   }
+  if (p === '/img/stiche/liste.json') return kartenbilder(res);
   p = SEITEN[p] || p;
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC + path.sep) || p.includes('\0')) { res.writeHead(404).end(); return; }
@@ -45,7 +56,7 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(file);
     res.writeHead(200, {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.woff2' ? 'public, max-age=31536000' : ext === '.webp' ? 'public, max-age=86400' : 'no-cache',
+      'Cache-Control': ext === '.woff2' ? 'public, max-age=31536000' : ext === '.webp' || ext === '.mp3' || ext === '.wav' ? 'public, max-age=86400' : 'no-cache',
       'X-Content-Type-Options': 'nosniff',
     });
     res.end(data);
@@ -216,17 +227,18 @@ class Room {
     this.broadcast();
   }
 
+  get figuren() { return Z.AVATARE; }
   /** Jede Figur gibt es am Tisch nur einmal. Menschen gehen vor: Hat ein Bot die Wunschfigur, bekommt er eine andere. */
   giveAvatar(seat, wish) {
     const s = this.seats[seat], other = (id) => this.seats.find((x, i) => x && i !== seat && x.avatar === id);
-    const known = Z.AVATARE.some((a) => a.id === wish), owner = known && other(wish);
+    const known = this.figuren.some((a) => a.id === wish), owner = known && other(wish);
     if (known && (!owner || owner.bot)) {
       s.avatar = wish;
       if (owner) { owner.avatar = null; this.giveAvatar(this.seats.indexOf(owner)); }
       return true;
     }
     if (!s.avatar) {
-      const free = Z.AVATARE.filter((a) => !this.seats.some((x) => x && x.avatar === a.id));
+      const free = this.figuren.filter((a) => !this.seats.some((x) => x && x.avatar === a.id));
       s.avatar = free[crypto.randomInt(free.length)].id;
     }
     return false;
@@ -652,7 +664,7 @@ class Room {
   emote(seat, n) {
     const s = this.seats[seat];
     if (!this.game || !s || !Number.isInteger(n) || n < 0 || n >= Z.EMOTES.length || Date.now() < (s.emoteUntil || 0)) return;
-    s.emoteUntil = Date.now() + Z.EMOTE_DAUER + Z.EMOTE_PAUSE;
+    s.emoteUntil = Date.now() + Z.EMOTE_PAUSE;
     this.sendAll({ type: 'emote', seat, n });
   }
 
@@ -715,8 +727,11 @@ function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); 
 
 /** Tische für Schwimmen: gleiche Plätze, Anmeldung und Wiederverbinden wie bei Watten, eigener Spielablauf. */
 const SchwimmRaum = require('./schwimmen/raum')({ Room, UserError, Store, send, isBot, BOT_TAKEOVER });
+/** Tische für das Stich-Ansage-Spiel, bauen auf denen für Schwimmen auf */
+const StichRaum = require('./stiche/raum')({ SchwimmRaum, UserError, Store, isBot, BOT_TAKEOVER });
+const RAEUME = { watten: Room, schwimmen: SchwimmRaum, stiche: StichRaum };
 /** Welches Spiel wollte der Browser? Ältere und Watten-Seiten schicken nichts mit. */
-const spielVon = (m) => (m.spiel === 'schwimmen' ? 'schwimmen' : 'watten');
+const spielVon = (m) => (Object.hasOwn(RAEUME, m.spiel) ? m.spiel : 'watten');
 const spielIn = (room) => room.spiel || 'watten';
 
 /** Raum im Arbeitsspeicher oder, nach einem Neustart, eine gespeicherte Partie. */
@@ -726,7 +741,7 @@ async function findRoom(ws, input) {
   let room = rooms.get(code);
   if (!room && /^[A-Z]{5}$/.test(code)) {
     if (!loading.has(code)) {
-      loading.set(code, Store.loadRoom(code).then((d) => rooms.get(code) || (d && d.game ? (d.spiel === 'schwimmen' ? SchwimmRaum : Room).restore(d) : null)).finally(() => loading.delete(code)));
+      loading.set(code, Store.loadRoom(code).then((d) => rooms.get(code) || (d && d.game ? (RAEUME[d.spiel] || Room).restore(d) : null)).finally(() => loading.delete(code)));
     }
     try { room = await loading.get(code); } catch (e) {
       console.error('Partie nicht ladbar:', e.message);
@@ -802,8 +817,8 @@ async function tischName(ws, input) {
 /** Am Tisch: alle mit Konto. Auf der Startseite: nur man selbst. Dazu die eigenen letzten Partien. */
 async function statistik(ws, spiel) {
   const leute = ws.room ? ws.room.seats.filter((s) => s && !s.bot) : ws.user ? [{ uid: ws.user.id, name: ws.user.name }] : [];
-  if (spiel === 'schwimmen') {
-    const list = await Store.schwimmenStats(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
+  if (spiel !== 'watten') {
+    const list = await (spiel === 'stiche' ? Store.sticheStats : Store.schwimmenStats)(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
     return send(ws, { type: 'stats', durable: Store.durable, list, gaeste: leute.filter((s) => !s.uid).map((s) => s.name), konto: !!ws.user });
   }
   const list = await Store.stats(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
@@ -825,7 +840,7 @@ async function handle(ws, m) {
       if (ws.readyState !== 1) return;
       if (ws.room) ws.room.leave(ws);
       if (rooms.size >= 500) throw new UserError('Gerade sind zu viele Räume offen. Versuch es später noch einmal.');
-      return new (spielVon(m) === 'schwimmen' ? SchwimmRaum : Room)().addPlayer(ws, name, m.avatar);
+      return new RAEUME[spielVon(m)]().addPlayer(ws, name, m.avatar);
     }
     case 'join': {
       const r = await findRoom(ws, m.code);

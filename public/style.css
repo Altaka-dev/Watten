@@ -332,3 +332,8 @@ dialog .btn.quiet{background:none;color:var(--ink)}
 
 /* Zurück zur Spielauswahl */
 .anderes{display:grid;place-items:center;text-decoration:none}
+
+/* Knopf für die Musik auf Startseite und Lobby, am Tisch steht der Regler im Menü */
+#btn-musik{position:fixed;z-index:6;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:46px;height:46px;padding:10px;border-radius:50%;border:1px solid var(--edge);background:var(--panel);color:var(--honey);cursor:pointer;touch-action:manipulation}
+#btn-musik svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#btn-musik .strich{display:none}#btn-musik.aus{color:var(--mute)}#btn-musik.aus .strich{display:inline}
+.playing #btn-musik{display:none}

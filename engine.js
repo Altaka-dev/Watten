@@ -117,6 +117,7 @@ class Game {
     this.trumpfSeat = this.dealer;   // wer den Trumpf ansagt
     this.offer = null;               // { type: 'tausch' | 'schoenere', from, to }
     this.declined = { tausch: false, schoenere: false };
+    this.gesehen = [];               // Plätze ohne Ansage, die ihr Blatt schon sehen, weil der Partner angesagt hat
     this.phase = 'cut';
     this.turn = this.abheber;
     this.timer = null;
@@ -219,7 +220,7 @@ class Game {
 
   /**
    * Alle drei Kritischen auf der Hand: sofort offen auf den Tisch, Runde gewonnen.
-   * Geprüft wird nur, wer sein Blatt schon sehen darf: die Ansager gleich, die andern nach der Ansage.
+   * Geprüft wird nur, wer sein Blatt schon sehen darf: die Ansager gleich, die andern nach der Ansage ihres Partners.
    */
   auflegen(seats) {
     const krit = R.kritische(this.rules);
@@ -293,6 +294,9 @@ class Game {
     this.emit('schlag', { seat, rank: this.schlag });
     this.phase = 'trumpf';
     this.turn = this.trumpfSeat;
+    // Der Partner darf jetzt sein Blatt anschauen, und das bleibt so, auch wenn danach neu angesagt wird.
+    const partner = (seat + 2) % this.n;
+    if (this.n === 4) { this.gesehen = [...(this.gesehen || []), partner]; this.auflegen([partner]); }
   }
 
   sayTrumpf(seat, card) {
@@ -454,12 +458,12 @@ class Game {
   }
 
   /**
-   * Zu viert sehen die zwei, die nichts ansagen, ihr Blatt erst, wenn Schlag und Trumpf feststehen.
+   * Zu viert sehen die zwei, die nichts ansagen, ihr Blatt erst, wenn ihr Partner Schlag oder Farbe angesagt hat.
    * Ausnahme: Kritische, die sie beim Abheben selbst genommen haben, kennen sie schon. Sie liegen vorne in der Hand.
    */
   visibleHand(seat) {
     const h = this.hands[seat];
-    return this.announcing && !this.isAnsager(seat) ? h.slice(0, this.taken[seat]) : h.slice();
+    return this.announcing && !this.isAnsager(seat) && !(this.gesehen || []).includes(seat) ? h.slice(0, this.taken[seat]) : h.slice();
   }
 
   /* ---------- Sicht eines Spielers: enthält niemals fremde Karten ---------- */

@@ -25,14 +25,17 @@ test('Ansager mit allen dreien legt sofort nach dem Austeilen auf und gewinnt 2 
   for (const seat of [0, 3]) { const g = spiel(seat, DREI); heb(g); gewonnen(g, seat); assert.equal(g.score[seat % 2], 2); assert.equal(g.hands[seat].length, 2); }
 });
 
-test('Wer nichts ansagt, legt erst auf, wenn Schlag und Trumpf feststehen', () => {
+test('Wer nichts ansagt, legt auf, sobald der Partner angesagt hat', () => {
   for (const seat of [1, 2]) {
     const g = spiel(seat, DREI); heb(g);
     assert.equal(g.phase, 'schlag');
     for (let s = 0; s < 4; s++) { const t = JSON.stringify({ ...g.view(s), rules: 0 }); for (const c of DREI) assert.ok(!t.includes(`"${c}"`), 'verraten'); }
     g.act(0, { type: 'schlag', card: g.hands[0][0] });
-    assert.equal(g.phase, 'trumpf');
-    g.act(3, { type: 'trumpf', card: g.hands[3][0] });
+    if (seat === 1) { // Partner vom Farb-Ansager: muss noch warten
+      assert.equal(g.phase, 'trumpf');
+      for (let s = 0; s < 4; s++) { const t = JSON.stringify({ ...g.view(s), rules: 0 }); for (const c of DREI) assert.ok(!t.includes(`"${c}"`), 'verraten'); }
+      g.act(3, { type: 'trumpf', card: g.hands[3][0] });
+    }
     gewonnen(g, seat);
     for (let s = 0; s < 4; s++) assert.deepEqual(g.view(s).result.cards, DREI);
   }

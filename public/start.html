@@ -3,27 +3,81 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1a0e06">
-<title>Watten und Schwimmen</title>
+<meta name="theme-color" content="#0a0f14">
+<meta name="description" content="Watten, Schwimmen und mehr: Kartenspiele online mit Freunden.">
+<meta property="og:site_name" content="Kartenrunde">
+<meta property="og:title" content="Kartenrunde">
+<meta property="og:description" content="Kartenspiele online mit Freunden.">
+<title>Kartenrunde</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%230c2a18'/><rect x='6' y='3.500' width='12' height='17' rx='2' fill='%23fdf6e3'/><path d='M12 16.500c-5-3.500-4.500-7.500-2-7.500 1.200 0 2 1.300 2 1.300s.8-1.300 2-1.300c2.500 0 3 4-2 7.500z' fill='%23c4161c'/></svg>">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="schwimmen.css">
+<link rel="stylesheet" href="start.css">
 <script>
 // Wer mitten in einer Partie neu lädt, landet gleich wieder am Tisch
-for (const spiel of ['watten', 'schwimmen']) { try { if (sessionStorage.getItem(spiel)) { location.replace('/' + spiel); break; } } catch { /* privat */ } }
+for (const spiel of ['watten', 'schwimmen', 'stiche']) { try { if (sessionStorage.getItem(spiel)) { location.replace('/' + spiel); break; } } catch { /* privat */ } }
 </script>
 </head>
-<body>
-<main class="screen auswahl">
-  <h1>Was spielen wir?</h1>
-  <div class="spiele">
-    <a class="spiel" href="/watten"><span class="faecher" data-karten="S7 HK E7" aria-hidden="true"></span><strong>Watten</strong><span>Zu zweit oder zu viert, mit Partner und Bluff.</span></a>
-    <a class="spiel" href="/schwimmen"><span class="faecher" data-karten="HX HA HO" aria-hidden="true"></span><strong>Schwimmen</strong><span>Zwei bis acht Spieler, jeder für sich. Wer sammelt 31?</span></a>
+<body class="start">
+<div class="ecke">
+  <button id="btn-person" type="button" aria-label="Konto"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.200"/><path d="M4 20.500c0-5 3.500-7.500 8-7.500s8 2.500 8 7.500z"/></svg></button>
+  <button id="btn-einst" type="button" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 2h4l.6 2.700 1.900.8 2.400-1.500 2.800 2.800-1.500 2.400.8 1.900 2.700.6v4l-2.700.6-.8 1.900 1.500 2.400-2.800 2.800-2.400-1.500-1.900.8L14 22h-4l-.6-2.700-1.900-.8-2.400 1.500-2.800-2.800 1.500-2.400-.8-1.900L.3 14v-4l2.700-.6.800-1.900L2.300 5.100l2.800-2.800 2.400 1.500 1.900-.8zM12 8.200a3.800 3.800 0 100 7.600 3.800 3.800 0 000-7.600z"/></svg></button>
+</div>
+<main>
+  <h1><img src="img/start-schriftzug.webp" alt="Kartenrunde, Kartenspiele online" width="820" height="268"></h1>
+  <div class="kacheln">
+    <a class="kachel k-watten" href="/watten">
+      <span class="bild"><span class="karten" data-karten="S7 HK E7" aria-hidden="true"></span><img class="name" src="img/start-name-watten.webp" alt="Watten" width="354" height="129"></span>
+      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+    </a>
+    <a class="kachel k-schwimmen" href="/schwimmen">
+      <span class="bild"><span class="karten" data-karten="HX HA HO" aria-hidden="true"></span><img class="welle" src="img/start-welle.webp" alt="" width="344" height="70"><img class="name" src="img/start-name-schwimmen.webp" alt="Schwimmen" width="368" height="127"></span>
+      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+    </a>
+    <a class="kachel k-stiche" href="/stiche">
+      <span class="bild"><span class="karten eigen" data-karten="R13 Z2 Y12" aria-hidden="true"></span><img class="hut" src="img/start-hut.webp" alt="" width="196" height="126"><img class="uhr" src="img/start-sanduhr.webp" alt="" width="72" height="88"><img class="name" src="img/start-name-wizard.webp" alt="" width="257" height="82"></span>
+      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+    </a>
   </div>
-  <p class="hint">Dein Name und deine PIN gelten für beide Spiele.</p>
+  <p class="planung"><span aria-hidden="true">+</span>Weitere Spiele<br>in Planung …</p>
 </main>
+<div id="toast" role="status"></div>
+<dialog id="dlg-login"><h2>Name und PIN</h2>
+  <p>Mit der PIN gehört der Name dir, und deine Statistik zählt auf jedem Gerät. Auf diesem Gerät brauchst du sie nur einmal.</p>
+  <form id="form-login" class="konto">
+    <label for="lg-name">Name</label><input id="lg-name" maxlength="16" required autocomplete="username">
+    <label for="lg-pin">PIN, vier Ziffern</label><input id="lg-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern" aria-describedby="lg-hint">
+    <p id="lg-hint" class="small">Nimm nicht die PIN von deiner Bankkarte oder deinem Handy.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn primary wide" value="anmelden">Anmelden</button>
+    <button type="submit" class="btn wide" value="neu">Zum ersten Mal hier: Name neu anlegen</button>
+    <button type="button" class="btn quiet zu">Abbrechen</button>
+  </form>
+</dialog>
+<dialog id="dlg-konto"><h2>Dein Konto</h2>
+  <p>Du spielst als <strong id="konto-name"></strong>. Das gilt für alle Spiele.</p>
+    <form id="form-name" class="konto">
+    <label for="kt-name">Name</label><div class="row"><input id="kt-name" maxlength="16" required autocomplete="off"><button type="submit" class="btn">Ändern</button></div>
+    <p class="kmsg" role="alert"></p>
+  </form>
+  <details><summary>PIN ändern</summary><form id="form-pin" class="konto">
+    <label for="kt-alt">Alte PIN</label><input id="kt-alt" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern">
+    <label for="kt-neu">Neue PIN</label><input id="kt-neu" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password" title="Vier Ziffern">
+    <p class="small">Deine anderen Geräte müssen sich danach neu anmelden.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn">PIN ändern</button>
+  </form></details>
+  <div class="stack"><button id="btn-abmelden" class="btn">Auf diesem Gerät abmelden</button><button type="button" class="btn quiet zu">Schließen</button></div>
+</dialog>
+<dialog id="dlg-einst"><h2>Einstellungen</h2>
+  <label for="vol">Geräusche</label>
+  <div class="row volrow"><input type="range" id="vol" min="0" max="100"><button id="btn-mute" type="button" class="btn"></button></div>
+  <div class="stack"><button id="btn-safe" type="button" class="btn" aria-describedby="safe-note"></button><p id="safe-note" class="small note">Mit Vertippschutz hebt der erste Tipp die Karte an, erst der zweite spielt sie.</p></div>
+  <form method="dialog"><button class="btn primary wide">Fertig</button></form>
+</dialog>
 <script src="cards.js"></script>
-<script>
-for (const f of document.querySelectorAll('.faecher')) f.innerHTML = f.dataset.karten.split(' ').map((c) => Cards.svg(c)).join('');
-</script>
+<script src="stiche-regeln.js"></script>
+<script src="stiche-karten.js"></script>
+<script src="klang.js"></script>
+<script src="start.js"></script>
 </body>
 </html>

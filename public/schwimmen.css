@@ -13,8 +13,14 @@
 .faecher .kb{width:74px;transform-origin:50% 130%}.faecher .kb+.kb{margin-left:-26px}
 .faecher .kb:first-child{transform:rotate(-13deg)}.faecher .kb:last-child{transform:rotate(13deg)}
 
+/* Eigener Tisch für Schwimmen (Wizard hat seinen in stiche.css) */
+.schwimmen:not(.stiche):before{background:linear-gradient(#04140a59,#04140a59),url(img/schwimmen-tisch.webp) center/cover}
+.schwimmen.playing:not(.stiche):before{background:url(img/schwimmen-schriftzug-matt.webp) 50% 46%/min(620px,42vw) no-repeat,url(img/schwimmen-tisch.webp) center/cover}
+@media(max-aspect-ratio:4/5){.schwimmen:not(.stiche):before{background:linear-gradient(#04140a59,#04140a59),url(img/schwimmen-tisch-hoch.webp) center/100% 100%}.schwimmen.playing:not(.stiche):before{background:url(img/schwimmen-schriftzug-matt.webp) 50% 38%/72vw no-repeat,url(img/schwimmen-tisch-hoch.webp) center/100% 100%}}
+
 /* Startseite und Tisch vor dem Spiel */
 .schwimmen #home h1{font-size:clamp(56px,16.5vw,96px);margin-top:-6px}
+.schriftzug{display:block;width:min(100%,460px);height:auto;margin:0 auto}
 .plaetze{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px;margin:4px 0}
 .platz{display:grid;justify-items:center;align-content:start;min-width:0}
 .platz .sit{border:0;background:none;color:var(--white);cursor:pointer;padding:0;line-height:1.2;font-weight:600;font-size:15.5px;display:grid;justify-items:center;gap:4px;width:100%;overflow-wrap:anywhere;touch-action:manipulation}

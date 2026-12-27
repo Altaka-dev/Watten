@@ -59,7 +59,7 @@
       { bild: 'krug', name: 'Bierkrug' }, { bild: 'faust', name: 'Faust auf den Tisch' }, { bild: 'unter', name: 'Lachender Unter' },
     ],
     EMOTE_DAUER: 2500,
-    EMOTE_PAUSE: 3000,
+    EMOTE_PAUSE: 1500,   // so lange nach einem Emote kommt das nächste, es ersetzt dann die alte Blase
   };
   if (typeof module !== 'undefined') module.exports = ZEICHEN; else root.ZEICHEN = ZEICHEN;
 })(this);

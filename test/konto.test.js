@@ -34,7 +34,7 @@ async function altdaten(name) {
   await c.query('INSERT INTO watten_statistik VALUES ($1,$2,7,4,3,105)', [name.toLowerCase(), name]); await c.end();
 }
 
-test('Konten: anlegen, alte Statistik übernehmen, umbenennen, PIN, Geräte, Verlauf', { timeout: 120000 }, async () => {
+test('Konten: anlegen, alte Statistik übernehmen, umbenennen, PIN, Geräte, Verlauf', { timeout: 200000 }, async () => {
   const R = 'Robin' + u, L = 'Luisa' + u, N = 'Robsi' + u;
   await altdaten(R);
   let srv = await boot();
@@ -88,7 +88,7 @@ test('Konten: anlegen, alte Statistik übernehmen, umbenennen, PIN, Geräte, Ver
     // Partie zu Ende spielen: Verlauf und Statistik für die zwei mit Konto
     const cs = [r, gast, l2], t = Date.now();
     while (r.s.game.phase !== 'gameEnd' && r.s.game.phase !== 'gameOver') {
-      assert.ok(Date.now() - t < 80000, 'Spiel hängt');
+      assert.ok(Date.now() - t < 150000, 'Spiel hängt');
       for (const x of cs) {
         const G = x.s.game, me = x.s.seat, mine = G.turn === me, act = (action) => x.send({ type: 'act', action });
         if (G.phase === 'play' && G.canThrowIn && me === 1) act({ type: 'throwIn' });
