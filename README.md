@@ -1,4 +1,4 @@
-# Watten online stellen (kostenlos, ohne IT-Kenntnisse)
+# Watten und Schwimmen online stellen (kostenlos, ohne IT-Kenntnisse)
 
 Du brauchst dafür zwei kostenlose Konten: GitHub (dort liegen die Dateien) und Render (dort läuft das Spiel).
 
@@ -29,6 +29,10 @@ Zur Kontrolle: `package.json`, `server.js` und der Ordner `public` stehen direkt
 ## 3. Spielen
 
 Einer öffnet die Adresse, macht einen Tisch auf und schickt den Einladungslink an die andern. Am Tisch stellt er ein, ob ihr zu zweit oder zu viert spielt und auf wie viele Bummerl. Freie Plätze lassen sich mit Bots füllen.
+
+## Zwei Spiele, eine Adresse
+
+Auf der Startseite wählt man **Watten** oder **Schwimmen**. Name, PIN und Figur gelten für beide, die Statistik ist getrennt. Einladungslinks führen immer gleich zum richtigen Spiel. Bei Schwimmen spielen zwei bis acht Leute. Leere Plätze am Tisch fallen beim Start einfach weg, oder der Gastgeber setzt Bots dazu.
 
 ## Gut zu wissen
 
@@ -89,7 +93,13 @@ UPDATE watten_spieler SET pin = NULL WHERE schluessel = 'luisa';
 
 Die nächste PIN, mit der sich jemand unter dem Namen anmeldet, gilt dann. Das sollte also gleich passieren.
 
-## Regeln ändern
+## Schwimmen anpassen
+
+- Regeln wählt der Gastgeber am Tisch unter **Regeln ändern**: Leben, Klopfen, erste Runde, Feuer, Gleichstand.
+- Kartenwerte und Schalter stehen in `public/schwimmen-regeln.js`, der Ablauf in `schwimmen/engine.js`, dort auch die Wartezeiten bei `ZEIT`.
+- Wie mutig Bots klopfen, steht in `schwimmen/bots.js` bei `KLOPFEN`: kleinere Zahlen, mutigere Bots.
+
+## Regeln ändern (Watten)
 
 Der Gastgeber wählt die Regeln am Tisch unter **Regeln ändern**, solange das Spiel nicht läuft. Voreingestellt sind die Hausregeln. Es gibt Vorlagen (Bayerisch bis 11, Tirol, Tirol kritisch, Südtirol mit Guatem) und einzelne Schalter für Punktzahl, Kritische, Weli, Guaten und Trumpfzwang. Vorlagen und Kartenstärken stehen in `public/regeln.js`, dort lassen sich auch weitere Vorlagen ergänzen.
 

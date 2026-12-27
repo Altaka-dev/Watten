@@ -92,6 +92,7 @@ function receive(m) {
     case 'error':
       if (m.home) { closeDialogs(); goHome(m.message); if (m.pin) openLogin($('in-name').value.trim(), m.message); } else { toast(m.message, 2200); if (state) renderAll(); }
       break;
+    case 'anderesSpiel': location.href = `/${m.spiel}?tisch=${m.code}`; break;
     case 'replaced': wanted = false; ws = null; session = null; store.set('sessionStorage', 'watten', null); goHome('Du spielst jetzt in einem anderen Fenster weiter.', true); break;
   }
 }

@@ -26,11 +26,18 @@ const MIME = {
   '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8',
 };
 
+const SEITEN = { '/': '/start.html', '/watten': '/index.html', '/schwimmen': '/schwimmen.html' };
+
 const server = http.createServer((req, res) => {
   let p;
   try { p = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400).end(); return; }
   if (p === '/healthz') { res.writeHead(200).end('ok'); return; }
-  if (p === '/') p = '/index.html';
+  if (p === '/' && /[?&]tisch=/.test(req.url)) { // Einladungslink: gleich zum richtigen Spiel
+    const q = req.url.slice(req.url.indexOf('?')), code = (new URLSearchParams(q).get('tisch') || '').toUpperCase();
+    res.writeHead(302, { Location: `/${rooms.get(code)?.spiel || 'watten'}?tisch=${encodeURIComponent(code.slice(0, 5))}`, 'Cache-Control': 'no-store' }).end();
+    return;
+  }
+  p = SEITEN[p] || p;
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC + path.sep) || p.includes('\0')) { res.writeHead(404).end(); return; }
   fs.readFile(file, (err, data) => {
@@ -706,6 +713,12 @@ class Room {
 
 function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
+/** Tische für Schwimmen: gleiche Plätze, Anmeldung und Wiederverbinden wie bei Watten, eigener Spielablauf. */
+const SchwimmRaum = require('./schwimmen/raum')({ Room, UserError, Store, send, isBot, BOT_TAKEOVER });
+/** Welches Spiel wollte der Browser? Ältere und Watten-Seiten schicken nichts mit. */
+const spielVon = (m) => (m.spiel === 'schwimmen' ? 'schwimmen' : 'watten');
+const spielIn = (room) => room.spiel || 'watten';
+
 /** Raum im Arbeitsspeicher oder, nach einem Neustart, eine gespeicherte Partie. */
 const loading = new Map();
 async function findRoom(ws, input) {
@@ -713,7 +726,7 @@ async function findRoom(ws, input) {
   let room = rooms.get(code);
   if (!room && /^[A-Z]{5}$/.test(code)) {
     if (!loading.has(code)) {
-      loading.set(code, Store.loadRoom(code).then((d) => rooms.get(code) || (d && d.game ? Room.restore(d) : null)).finally(() => loading.delete(code)));
+      loading.set(code, Store.loadRoom(code).then((d) => rooms.get(code) || (d && d.game ? (d.spiel === 'schwimmen' ? SchwimmRaum : Room).restore(d) : null)).finally(() => loading.delete(code)));
     }
     try { room = await loading.get(code); } catch (e) {
       console.error('Partie nicht ladbar:', e.message);
@@ -787,8 +800,12 @@ async function tischName(ws, input) {
 }
 
 /** Am Tisch: alle mit Konto. Auf der Startseite: nur man selbst. Dazu die eigenen letzten Partien. */
-async function statistik(ws) {
+async function statistik(ws, spiel) {
   const leute = ws.room ? ws.room.seats.filter((s) => s && !s.bot) : ws.user ? [{ uid: ws.user.id, name: ws.user.name }] : [];
+  if (spiel === 'schwimmen') {
+    const list = await Store.schwimmenStats(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
+    return send(ws, { type: 'stats', durable: Store.durable, list, gaeste: leute.filter((s) => !s.uid).map((s) => s.name), konto: !!ws.user });
+  }
   const list = await Store.stats(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
   let ich = null;
   if (ws.user) try { ich = await Store.auswertung(ws.user.id); } catch (e) { console.error('Verlauf nicht lesbar:', e.message); }
@@ -808,10 +825,12 @@ async function handle(ws, m) {
       if (ws.readyState !== 1) return;
       if (ws.room) ws.room.leave(ws);
       if (rooms.size >= 500) throw new UserError('Gerade sind zu viele Räume offen. Versuch es später noch einmal.');
-      return new Room().addPlayer(ws, name, m.avatar);
+      return new (spielVon(m) === 'schwimmen' ? SchwimmRaum : Room)().addPlayer(ws, name, m.avatar);
     }
     case 'join': {
-      const r = await findRoom(ws, m.code), name = await tischName(ws, m.name);
+      const r = await findRoom(ws, m.code);
+      if (spielIn(r) !== spielVon(m)) return send(ws, { type: 'anderesSpiel', spiel: spielIn(r), code: r.code });
+      const name = await tischName(ws, m.name);
       if (ws.readyState !== 1) return;
       if (ws.room) ws.room.leave(ws);
       return r.join(ws, name, m.avatar);
@@ -819,7 +838,7 @@ async function handle(ws, m) {
     case 'resume': { const r = await findRoom(ws, m.code); return ws.readyState === 1 ? r.resume(ws, String(m.token)) : undefined; }
     case 'cancelClaim': return dropClaim(ws);
     case 'konto': return konto(ws, m);
-    case 'stats': return statistik(ws);
+    case 'stats': return statistik(ws, spielVon(m));
   }
   if (!room) return;
   if (ACTIVE.includes(m.type)) room.comeBack(ws);

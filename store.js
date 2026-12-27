@@ -12,9 +12,12 @@ const DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const KEEP_DAYS = 14;                        // so lange lässt sich eine unterbrochene Partie fortsetzen
 const SAVE_EVERY = Number(process.env.SAVE_MS) || 1500;
 const FIELDS = ['partien', 'siege', 'bummerl', 'stiche'];
+const SFELDER = ['partien', 'siege', 'untergegangen', 'einunddreissig', 'feuer', 'leben']; // Schwimmen, eigene Tabelle
 const VERLAUF_MAX = 2000;                    // so viele Partien fließen höchstens in die Auswertung ein
 const key = (name) => name.toLowerCase();
 const empty = (name) => ({ name, partien: 0, siege: 0, bummerl: 0, stiche: 0 });
+const sLeer = () => Object.fromEntries(SFELDER.map((f) => [f, 0]));
+const sAdd = (a, b) => { for (const f of SFELDER) a[f] += b[f] || 0; return a; };
 const add = (a, b) => { for (const f of FIELDS) a[f] += b[f]; return a; };
 
 /* ---------- Dateien ---------- */
@@ -32,6 +35,7 @@ function fileStore() {
   const stats = new Map((files.read('statistik.json') || []).map((e) => [e.id || key(e.name), e])); // alte Einträge ohne Konto liegen unter dem Namen
   const k = { spieler: [], geraete: {}, ...files.read('konten.json') };
   const verlauf = files.read('verlauf.json') || [];
+  const schwimmen = new Map((files.read('schwimmen.json') || []).map((e) => [e.id, e]));
   const sichern = () => files.write('konten.json', k);
   const statsSichern = () => files.write('statistik.json', [...stats.values()]);
   const kopie = (u) => (u ? { ...u } : null);
@@ -61,7 +65,9 @@ function fileStore() {
     async geraetDazu(h, id) { k.geraete[h] = id; sichern(); },
     async geraetWeg(h) { delete k.geraete[h]; sichern(); },
     async andereGeraeteWeg(id, h) { for (const x of Object.keys(k.geraete)) if (k.geraete[x] === id && x !== h) delete k.geraete[x]; sichern(); },
-    async save(deltas, rooms, gone, partien) {
+    async schwimmen(ids) { return ids.map((id) => schwimmen.get(id)).filter(Boolean).map((e) => ({ ...e })); },
+    async save(deltas, rooms, gone, partien, sDeltas) {
+      if (sDeltas.length) { for (const d of sDeltas) schwimmen.set(d.id, sAdd(schwimmen.get(d.id) || { id: d.id, ...sLeer() }, d)); files.write('schwimmen.json', [...schwimmen.values()]); }
       if (deltas.length) { for (const d of deltas) { if (!stats.has(d.id)) stats.set(d.id, { ...empty(d.name), id: d.id }); add(stats.get(d.id), d); } statsSichern(); }
       if (partien.length) { verlauf.push(...partien); files.write('verlauf.json', verlauf); }
       if (rooms.length || gone.length) { for (const r of rooms) games.set(r.code, { at: Date.now(), data: r }); for (const c of gone) games.delete(c); files.write('partien.json', Object.fromEntries(games)); }
@@ -82,6 +88,7 @@ function dbStore(url) {
     await pool.query('CREATE TABLE IF NOT EXISTS watten_spieler (id text PRIMARY KEY, name text NOT NULL, schluessel text NOT NULL UNIQUE, pin text, angelegt timestamptz NOT NULL DEFAULT now())');
     await pool.query('CREATE TABLE IF NOT EXISTS watten_geraete (schluessel text PRIMARY KEY, spieler text NOT NULL REFERENCES watten_spieler (id) ON DELETE CASCADE, angelegt timestamptz NOT NULL DEFAULT now())');
     await pool.query('CREATE TABLE IF NOT EXISTS watten_verlauf (id text PRIMARY KEY, zeit timestamptz NOT NULL, sieger integer NOT NULL, punkte integer[] NOT NULL, spieler text[] NOT NULL, namen text[] NOT NULL)');
+    await pool.query(`CREATE TABLE IF NOT EXISTS schwimmen_statistik (id text PRIMARY KEY, ${SFELDER.map((f) => `${f} integer NOT NULL DEFAULT 0`).join(', ')})`);
     await pool.query('CREATE INDEX IF NOT EXISTS watten_verlauf_spieler ON watten_verlauf USING gin (spieler)');
     await pool.query(`DELETE FROM watten_partien WHERE geaendert < now() - interval '${KEEP_DAYS} days'`);
   })().catch((e) => { ready = null; throw e; }));
@@ -120,12 +127,17 @@ function dbStore(url) {
     async geraetDazu(h, id) { await q('INSERT INTO watten_geraete (schluessel, spieler) VALUES ($1, $2)', [h, id]); },
     async geraetWeg(h) { await q('DELETE FROM watten_geraete WHERE schluessel = $1', [h]); },
     async andereGeraeteWeg(id, h) { await q('DELETE FROM watten_geraete WHERE spieler = $1 AND schluessel <> $2', [id, h]); },
-    async save(deltas, rooms, gone, partien) {
+    async schwimmen(ids) { return q(`SELECT id, ${SFELDER.join(', ')} FROM schwimmen_statistik WHERE id = ANY($1)`, [ids]); },
+    async save(deltas, rooms, gone, partien, sDeltas) {
       return zusammen(async (c) => {
         // Es wird immer nur dazugezählt. So gehen alte Werte nie verloren, auch wenn das Lesen einmal scheitert.
         for (const d of deltas) {
           await c.query(`INSERT INTO watten_statistik AS s (id, name, ${FIELDS.join(', ')}) VALUES ($1, $2, $3, $4, $5, $6)
             ON CONFLICT (id) DO UPDATE SET ${FIELDS.map((f) => `${f} = s.${f} + excluded.${f}`).join(', ')}`, [d.id, d.name, ...FIELDS.map((f) => d[f])]);
+        }
+        for (const d of sDeltas) {
+          await c.query(`INSERT INTO schwimmen_statistik AS s (id, ${SFELDER.join(', ')}) VALUES ($1, ${SFELDER.map((_, i) => `$${i + 2}`).join(', ')})
+            ON CONFLICT (id) DO UPDATE SET ${SFELDER.map((f) => `${f} = s.${f} + excluded.${f}`).join(', ')}`, [d.id, ...SFELDER.map((f) => d[f])]);
         }
         for (const r of rooms) await c.query('INSERT INTO watten_partien (code, data) VALUES ($1, $2) ON CONFLICT (code) DO UPDATE SET data = excluded.data, geaendert = now()', [r.code, JSON.stringify(r)]);
         for (const v of partien) await c.query('INSERT INTO watten_verlauf (id, zeit, sieger, punkte, spieler, namen) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING', [v.id, v.zeit, v.sieger, v.punkte, v.spieler, v.namen]);
@@ -145,6 +157,7 @@ if (url) backend.prepare().then(() => { healthy = true; console.log('Datenbank v
 else if (process.env.DATABASE_URL) console.error('DATABASE_URL ist gesetzt, enthält aber keine Adresse, die mit postgresql:// beginnt.');
 
 const deltas = new Map(), dirty = new Map(), gone = new Set(), cache = new Map();
+const sDeltas = new Map();                   // Schwimmen: noch nicht gespeicherte Zahlen
 let partien = [];                            // fertige Partien, die noch in den Verlauf müssen
 let timer = null, running = null;
 
@@ -153,17 +166,18 @@ function schedule(ms = SAVE_EVERY) { if (!timer) timer = setTimeout(() => { time
 /** Schreibt alles Offene. Klappt es nicht, bleibt es vorgemerkt und wird später wiederholt. */
 async function flush() {
   if (running) { await running; }
-  if (!deltas.size && !dirty.size && !gone.size && !partien.length) return;
-  const d = [...deltas.values()], rooms = [...dirty.values()].map((r) => r.toJSON()), g = [...gone], fertig = partien;
+  if (!deltas.size && !dirty.size && !gone.size && !partien.length && !sDeltas.size) return;
+  const d = [...deltas.values()], rooms = [...dirty.values()].map((r) => r.toJSON()), g = [...gone], fertig = partien, sd = [...sDeltas.values()];
   const again = [...dirty];
-  deltas.clear(); dirty.clear(); gone.clear(); partien = [];
-  running = backend.save(d, rooms, g, fertig).then(() => {
+  deltas.clear(); dirty.clear(); gone.clear(); partien = []; sDeltas.clear();
+  running = backend.save(d, rooms, g, fertig, sd).then(() => {
     healthy = true;
     for (const x of d) if (cache.has(x.id)) add(cache.get(x.id), x);
   }, (e) => {
     healthy = false;
     console.error('Speichern fehlgeschlagen, neuer Versuch folgt:', e.message);
     for (const x of d) { if (deltas.has(x.id)) add(deltas.get(x.id), x); else deltas.set(x.id, x); }
+    for (const x of sd) sDeltas.set(x.id, sAdd(x, sDeltas.get(x.id) || {}));
     partien = [...fertig, ...partien];
     for (const [c, r] of again) if (!dirty.has(c) && !gone.has(c)) dirty.set(c, r);
     for (const c of g) if (!dirty.has(c)) gone.add(c);
@@ -208,6 +222,15 @@ module.exports = {
       return { zeit: v.zeit, won, punkte: [v.punkte[ich % 2], v.punkte[1 - ich % 2]], mit: partner == null ? null : wer(partner), gegen: andere.filter((i) => i % 2 !== ich % 2).map(wer) };
     });
     return { letzte: letzte.slice(0, 10), partner: [...mit.values()].sort((a, b) => b.siege / b.partien - a.siege / a.partien || b.partien - a.partien) };
+  },
+  /** Schwimmen: zählt zu den Zahlen eines Kontos dazu, zum Beispiel { partien: 1, siege: 1 }. */
+  schwimmen(id, dazu) { sDeltas.set(id, sAdd(sDeltas.get(id) || { id, ...sLeer() }, dazu)); schedule(); },
+  /** list: [{ id, name }] */
+  async schwimmenStats(list) {
+    await flush();
+    let da = [];
+    try { da = await backend.schwimmen(list.map((p) => p.id)); } catch (e) { healthy = false; console.error('Statistik nicht lesbar:', e.message); }
+    return list.map(({ id, name }) => { const x = sAdd(sAdd(sLeer(), da.find((e) => e.id === id) || {}), sDeltas.get(id) || {}); return { name, ...x }; });
   },
   saveRoom(room) { gone.delete(room.code); dirty.set(room.code, room); schedule(); },
   dropRoom(code) { dirty.delete(code); gone.add(code); schedule(); },

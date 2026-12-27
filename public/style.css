@@ -329,3 +329,6 @@ dialog .btn.quiet{background:none;color:var(--ink)}
 .tool.wort{width:auto;padding:0 10px}
 .stiche{grid-template-columns:repeat(3,1fr)}.emo:disabled{opacity:.42;cursor:default}
 @media(max-width:480px){.tool.wort{padding:0 7px}}
+
+/* Zurück zur Spielauswahl */
+.anderes{display:grid;place-items:center;text-decoration:none}

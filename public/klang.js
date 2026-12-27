@@ -34,6 +34,8 @@ const Klang = (() => {
     mischen(t) { for (let i = 0; i < 26; i++) burst(t + i * 0.042 + Math.random() * 0.012, 0.03, 3200 + Math.random() * 1800, 1.4, 0.2 + (i % 9) * 0.02); },
     klopfen(t) { for (const d of [0, 0.17]) { tone(t + d, 210, 95, 0.11, 0.9, 'triangle'); burst(t + d, 0.05, 900, 1.2, 0.6); } },
     stich(t) { [523, 659, 784].forEach((f, i) => tone(t + i * 0.075, f, f * 0.998, 0.38, 0.26, 'triangle')); },
+    wasser(t) { burst(t, 0.9, 700, 0.5, 0.5, 'lowpass'); for (let i = 0; i < 7; i++) tone(t + 0.15 + i * 0.13, 260 + Math.random() * 200, 620 + Math.random() * 300, 0.09, 0.28); },
+    feuer(t) { burst(t, 1.1, 420, 0.4, 0.8, 'lowpass'); for (let i = 0; i < 14; i++) burst(t + Math.random() * 1.1, 0.03, 1800 + Math.random() * 2600, 2, 0.5); tone(t, 90, 45, 0.6, 0.7); },
     gross(t) { tone(t, 120, 48, 0.4, 0.9); burst(t, 0.25, 500, 0.6, 0.6, 'lowpass'); [392, 523, 659].forEach((f) => tone(t + 0.08, f, f, 0.7, 0.16, 'triangle')); },
   };
   return {
