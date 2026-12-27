@@ -235,8 +235,9 @@ function regelText(r) {
     ['Punkte', 'Sau 11, König, Ober, Unter und Zehner je 10, Neuner, Achter und Siebener nach ihrer Zahl. Es zählt nur deine beste Farbe. Drei gleiche Karten, zum Beispiel drei Ober, zählen 30,5.'],
     ['Austeilen', 'Jeder bekommt drei Karten, der Geber zwei Päckchen. Er schaut nur das erste an und behält es oder nimmt blind das andere. Das übrige liegt offen in der Mitte. Links vom Geber geht es los, und nach jedem Austeilen gibt der Nächste.'],
     ['Dein Zug', 'Du machst genau eins: eine Karte mit der Mitte tauschen, alle drei tauschen, schieben oder klopfen. Zwei Karten tauschen ist verboten. Zum Tauschen tippst du auf deine Karte und dann auf die in der Mitte.'],
-    ['Schieben', 'Schieben alle direkt nacheinander, kommen drei neue Karten in die Mitte.'],
-    ['Klopfen', `${r.klopfen === 'danach' ? 'Du kannst anstelle eines Zuges klopfen oder gleich nachdem du getauscht oder geschoben hast.' : 'Klopfen ist ein eigener Zug, du tauschst und schiebst dabei nicht.'} Danach hat jeder andere noch genau einen Zug, dann wird aufgedeckt. Geklopft wird nur einmal pro Austeilen, und eine neue Mitte gibt es danach nicht mehr. ${r.ersteRunde ? 'Klopfen darfst du schon in der ersten Runde.' : 'In der ersten Runde ist Klopfen verboten, bis jeder einmal dran war.'}`],
+    ['Schieben', 'Schieben darfst du nur einmal pro Austeilen, danach musst du tauschen oder klopfen. Schieben alle direkt nacheinander, kommen drei neue Karten in die Mitte.'],
+    ['Klopfen', `${r.klopfen === 'danach' ? 'Du kannst anstelle eines Zuges klopfen oder gleich nachdem du getauscht oder geschoben hast.' : 'Klopfen ist ein eigener Zug, du tauschst und schiebst dabei nicht.'} Danach hat jeder andere noch genau einen Zug, dann wird aufgedeckt. Eine neue Mitte gibt es danach nicht mehr. ${r.ersteRunde ? 'Klopfen darfst du schon in der ersten Runde.' : 'In der ersten Runde ist Klopfen verboten, bis jeder einmal dran war.'}`],
+    ['Mitklopfen', 'Hat schon jemand geklopft, kannst du als letzten Zug auch klopfen. Dann musst du beim Aufdecken mindestens so viel haben wie der Erste, der geklopft hat. Hast du weniger, verlierst nur du ein Leben, und die schlechteste Hand kommt davon.'],
     ['31', 'Wer 31 hat, also Sau und zwei Zehnerwerte in einer Farbe, deckt sofort auf, auch direkt nach dem Austeilen. Die schlechteste Hand verliert ein Leben.'],
     ['Feuer', r.feuer ? 'Drei Säue sind Feuer. Es wird sofort aufgedeckt, und alle andern verlieren ein Leben.' : 'Ist ausgeschaltet. Drei Säue zählen 30,5 wie andere drei Gleiche.'],
     ['Gleichstand', r.gleich === 'farbe' ? 'Sind mehrere ganz unten gleich, verliert die niedrigere Farbe. Die Reihenfolge ist Eichel, Laub, Herz, Schell. Ist auch die Farbe gleich oder haben beide drei Gleiche, verlieren alle Betroffenen.' : 'Sind mehrere ganz unten gleich, verlieren alle Betroffenen ein Leben.'],
@@ -364,17 +365,20 @@ function renderSitze() {
   const g = state.game; baueSitze();
   state.players.forEach((p, i) => {
     const d = sitze[i], l = g.leben[i], dran = g.turn === i, noch = g.offen && g.offen.includes(i);
-    d.box.className = `${i === state.seat ? 'ich' : 'sitz'}${dran ? ' dran' : ''}${p.online ? '' : ' weg'}${l < 0 ? ' raus' : ''}${g.geklopft === i && g.phase === 'zug' ? ' geklopft' : ''}`;
+    d.box.className = `${i === state.seat ? 'ich' : 'sitz'}${dran ? ' dran' : ''}${p.online ? '' : ' weg'}${l < 0 ? ' raus' : ''}${(g.geklopft === i || g.mitgeklopft.includes(i)) && g.phase === 'zug' ? ' geklopft' : ''}`;
     d.schild.textContent = p.name;
     d.leben.innerHTML = l < 0 ? '<span class="aus">raus</span>' : l === 0 ? '<span class="nass">schwimmt</span>' : Array.from({ length: g.rules.leben }, (_, k) => (k < l ? RING : RING.replace('<svg', '<svg class="hin"'))).join('');
     d.leben.setAttribute('role', 'img'); d.leben.setAttribute('aria-label', l < 0 ? 'ausgeschieden' : l === 0 ? 'schwimmt' : `${l} Leben`);
     d.flut.hidden = l !== 0;
-    const t = p.standin && l >= 0 ? 'Bot vertritt' : !p.online ? 'getrennt' : l < 0 ? '' : g.phase === 'zug' && g.geklopft === i ? 'geklopft' : noch ? 'noch 1 Zug' : g.offen ? 'fertig'
+    const t = p.standin && l >= 0 ? 'Bot vertritt' : !p.online ? 'getrennt' : l < 0 ? '' : g.phase === 'zug' && g.geklopft === i ? 'geklopft' : g.phase === 'zug' && g.mitgeklopft.includes(i) ? 'klopft mit' : noch ? 'noch 1 Zug' : g.offen ? 'fertig'
       : dran ? (g.phase === 'geber' ? 'gibt' : 'am Zug') : g.phase === 'zug' && g.letzte[i] ? g.letzte[i].replace('tauscht eine Karte', 'tauscht 1').replace('tauscht alle drei', 'tauscht 3') : g.dealer === i ? 'Geber' : '';
     d.notiz.textContent = t; d.notiz.classList.toggle('noch', !!noch);
   });
   const k = $('klopf'); k.hidden = !(g.phase === 'zug' && g.geklopft != null);
-  if (!k.hidden) k.textContent = `${g.geklopft === state.seat ? 'Du hast' : nm(g.geklopft) + ' hat'} geklopft. ${g.offen.length === 1 ? 'Noch\u00a0ein\u00a0Zug.' : `Noch\u00a0${g.offen.length}\u00a0Züge.`}`;
+  if (k.hidden) return;
+  const ich = state.seat, rest = g.offen.map((i) => nm(i)), alle = g.offen.length === g.leben.filter((l) => l >= 0).length - 1;
+  const wer = g.geklopft === ich ? 'Du hast' : `${nm(g.geklopft)} hat`;
+  k.textContent = `${wer} geklopft. ${g.offen.includes(ich) ? 'Du hast noch einen Zug.' : alle ? 'Jeder andere hat noch einen Zug.' : rest.length > 2 ? `${rest.length} Spieler haben noch einen Zug.` : `${liste(rest)} ${rest.length > 1 ? 'haben' : 'hat'} noch einen Zug.`}`;
 }
 
 /** Karte antippen. Sind eine eigene und eine aus der Mitte gewählt, wird getauscht. */
@@ -421,12 +425,14 @@ function renderKnoepfe() {
     if (mine && g.nach) { text = 'Willst du noch klopfen?'; zug('Klopfen', 'primary', { type: 'klopfen' }); btn('Nicht klopfen', '', () => act({ type: 'fertig' })); }
     else {
       text = !mine ? `${nm(g.turn)} ist am Zug.` : wahl ? (wahl.wo === 'hand' ? 'Jetzt eine Karte aus der Mitte antippen.' : 'Jetzt die eigene Karte antippen, die du hergibst.')
-        : g.geklopft != null ? 'Dein letzter Zug! Tausch noch etwas oder schieb.' : 'Du bist dran. Tipp auf eine deiner Karten und dann auf eine in der Mitte.';
+        : g.geklopft != null ? `Dein letzter Zug: ${g.schieben ? 'tauschen, schieben' : 'tauschen'} oder auch klopfen.` : 'Du bist dran. Tipp auf eine deiner Karten und dann auf eine in der Mitte.';
       if (dabei(g, me)) {
-        for (const b of [zug('Alle tauschen', '', { type: 'alle' }), zug('Schieben', '', { type: 'schieben' })]) b.disabled = !mine;
+        zug('Alle tauschen', '', { type: 'alle' }).disabled = !mine;
+        const s = zug('Schieben', '', { type: 'schieben' }, g.geschobenSchon ? 'nur einmal' : ''); s.disabled = !mine && !g.geschobenSchon;
+        if (g.geschobenSchon) { s.setAttribute('aria-disabled', 'true'); s.onclick = () => toast('Schieben geht nur einmal pro Austeilen.', 2400); }
         // Ausgegraut, aber antippbar: Dann steht da, warum es nicht geht
-        const frueh = !g.rules.ersteRunde && g.ersteRunde, geht = mine && g.klopfen, k = zug('Klopfen', '', { type: 'klopfen' }, g.geklopft != null ? 'schon geklopft' : frueh ? 'ab Runde 2' : '');
-        if (!geht) { k.setAttribute('aria-disabled', 'true'); k.onclick = () => toast(g.geklopft != null ? 'Es wurde schon geklopft.' : frueh ? 'Klopfen geht erst, wenn jeder einmal dran war.' : 'Du bist gerade nicht dran.', 2400); }
+        const frueh = !g.rules.ersteRunde && g.ersteRunde, geht = mine && g.klopfen, mit = g.geklopft != null && g.offen.includes(me), k = zug(mit ? 'Auch klopfen' : 'Klopfen', '', { type: 'klopfen' }, mit ? 'mind. gleich viel' : frueh ? 'ab Runde 2' : '');
+        if (!geht) { k.setAttribute('aria-disabled', 'true'); k.onclick = () => toast(g.geklopft === me || g.mitgeklopft.includes(me) ? 'Du hast schon geklopft.' : frueh ? 'Klopfen geht erst, wenn jeder einmal dran war.' : 'Du bist gerade nicht dran.', 2400); }
       }
     }
   } else text = g.phase === 'gameOver' ? '' : 'Aufgedeckt.';
@@ -445,8 +451,10 @@ function renderRunde() {
   if (over) { const f = el('div', 'sieger2'); f.append(Figuren.bild(state.players[g.sieger].avatar)); kopf.append(f); }
   kopf.append(el('h2', '', over ? (g.sieger === state.seat ? 'Du hast gewonnen!' : `${nm(g.sieger)} gewinnt`) : e.grund === 'feuer' ? 'Feuer!' : e.grund === '31' ? '31!' : 'Aufgedeckt'));
   const mehr = e.wiederholt ? 'Alle wären gleichzeitig untergegangen. Das zählt nicht, es wird neu ausgeteilt.'
-    : e.grund === 'feuer' ? `${hat(e.feuer[0])} drei Säue. Alle andern verlieren ein Leben.` : e.grund === '31' ? `${e.einund.length > 1 ? `${liste(e.einund.map(wer))} haben` : hat(e.einund[0])} 31 Punkte.` : `${hat(e.geklopft)} geklopft.`;
-  kopf.append(el('p', '', mehr));
+    : e.grund === 'feuer' ? `${hat(e.feuer[0])} drei Säue. Alle andern verlieren ein Leben.` : e.grund === '31' ? `${e.einund.length > 1 ? `${liste(e.einund.map(wer))} haben` : hat(e.einund[0])} 31 Punkte.` : `${hat(e.geklopft)} geklopft.${e.mitgeklopft && e.mitgeklopft.length && !e.zuwenig.length ? ` ${liste(e.mitgeklopft.map(wer))} auch, und das hat gereicht.` : ''}`;
+  const zu = !e.wiederholt && e.zuwenig || [], ichZu = zu.includes(state.seat);
+  const strafe = !zu.length ? '' : zu.length > 1 ? ` ${liste(zu.map(wer))} haben mitgeklopft, aber weniger Punkte. Nur sie verlieren ein Leben.` : ` ${hat(zu[0])} mitgeklopft, aber weniger Punkte und ${ichZu ? 'verlierst' : 'verliert'} allein ein Leben.`;
+  kopf.append(el('p', '', mehr + strafe));
   const ul = el('ul', `haende${e.haende.length > 5 ? ' viele' : ''}`), oben = d.open ? d.scrollTop : 0;
   for (const h of e.haende.slice().sort((a, b) => b.wert.punkte - a.wert.punkte)) {
     const verliert = e.verlierer.includes(h.seat), li = el('li', verliert ? 'unten1' : h.seat === g.sieger ? 'oben' : ''), n = el('div'), k = el('div', 'kk'), l = g.leben[h.seat];
@@ -609,7 +617,7 @@ blase(e.seat, e.behalten ? 'Behalte ich!' : 'Ich nehm das andere!', 1800);
       Klang.play('klopfen');
       $('arena').classList.remove('beben'); void $('arena').offsetWidth; $('arena').classList.add('beben');
       blase(e.seat, 'Klopf, klopf!', 2200);
-      moment(`<div class="gross"><b>Klopf!</b><span>${esc(wer)} ${du ? 'hast' : 'hat'} geklopft. ${du ? 'Die andern haben' : 'Jeder andere hat'} noch einen Zug.</span></div>`, 1450, 'klopfen');
+      moment(`<div class="gross"><b>Klopf!</b><span>${esc(wer)} ${e.mit ? `${du ? 'klopfst' : 'klopft'} mit!` : `${du ? 'hast' : 'hat'} geklopft. ${du ? 'Die andern haben' : 'Alle andern haben'} noch einen Zug.`}</span></div>`, 1450, 'klopfen');
       await wait(1200); break;
     case 'neueMitte': {
       toast('Alle haben geschoben: neue Mitte', 1500); Klang.play('mischen');

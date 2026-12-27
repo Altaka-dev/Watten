@@ -15,7 +15,8 @@ function spiel(haende, mitte, { rest = '', wahl = true, ...o } = {}) {
   return g;
 }
 const zug = (g, a) => g.act(g.turn, a);
-const schieb = (g, n = 1) => { for (let i = 0; i < n; i++) zug(g, { type: 'schieben' }); };
+/** Schieben als Zeitvertreib: Die Sperre nach dem ersten Mal wird hier aufgehoben, sie hat einen eigenen Test. */
+const schieb = (g, n = 1) => { for (let i = 0; i < n; i++) { g.schubWeg[g.turn] = false; zug(g, { type: 'schieben' }); } };
 const DREI = ['E7 G8 H9', 'E8 G9 H7', 'E9 G7 H8']; // Platz 1: 9, Platz 2: 9, Geber (Platz 0): 9
 const alleKarten = (g) => [...g.stapel, ...g.ablage, ...g.mitte, ...(g.zweites || []), ...g.haende.flat()];
 
@@ -99,7 +100,6 @@ test('Klopfen: nicht in der ersten Runde, nur anstelle eines Zuges, danach hat j
   assert.throws(() => g.act(1, { type: 'klopfen' }), /nicht dran/, 'nach dem Tauschen kein Klopfen');
   zug(g, { type: 'klopfen' });
   assert.equal(g.geklopft, 2); assert.deepEqual(g.offen, [0, 1]);
-  assert.throws(() => zug(g, { type: 'klopfen' }), /schon geklopft/);
   schieb(g); assert.deepEqual(g.offen, [1]); assert.equal(g.phase, 'zug');
   zug(g, { type: 'tauschen', gib: 'G8', nimm: 'SO' });
   assert.equal(g.phase, 'aufdecken'); assert.equal(g.ergebnis.grund, 'klopfen');
@@ -131,6 +131,42 @@ test('Alle schieben: neue Mitte, aber nur direkt nacheinander und nie nach dem K
   schieb(g, 2); zug(g, { type: 'tauschen', gib: 'E9', nimm: 'EK' }); const m = g.mitte.slice(); schieb(g, 2); assert.deepEqual(g.mitte, m); schieb(g); assert.notDeepEqual(g.mitte, m);
   g = spiel(DREI, 'SK SO S9'); schieb(g, 2); zug(g, { type: 'tauschen', gib: 'E9', nimm: 'S9' });
   schieb(g, 2); zug(g, { type: 'klopfen' }); schieb(g, 2); assert.deepEqual(g.ergebnis && g.mitte, K('SK SO E9'));
+});
+
+test('Schieben nur einmal pro Austeilen, auch bei neuer Mitte und nach dem Klopfen', () => {
+  const g = spiel(DREI, 'SK SO S9', { rest: 'EK GK HA' }), s = () => zug(g, { type: 'schieben' });
+  assert.equal(g.view(1).schieben, true); s(); s(); s();
+  assert.deepEqual(g.mitte, K('EK GK HA')); assert.equal(g.view(1).schieben, false); assert.equal(g.view(1).geschobenSchon, true);
+  assert.throws(s, /schon geschoben/); assert.equal(g.turn, 1);
+  zug(g, { type: 'tauschen', gib: 'E7', nimm: 'EK' }); zug(g, { type: 'klopfen' });
+  assert.throws(s, /schon geschoben/, 'auch als letzter Zug nicht');
+  zug(g, { type: 'tauschen', gib: 'E9', nimm: 'GK' }); zug(g, { type: 'klopfen' });
+  assert.equal(g.phase, 'aufdecken'); g.tick();
+  if (g.phase === 'geber') zug(g, { type: 'behalten' });
+  if (g.phase === 'zug') assert.equal(g.view(g.turn).schieben, true, 'nach dem Austeilen wieder erlaubt');
+});
+
+test('Mitklopfen: mindestens so viel wie der Erste, sonst verliert nur der Zweite', () => {
+  const start = (h, mitte, leben, rest) => { const g = spiel(h, mitte, { rest }); if (leben) g.leben = leben; schieb(g, h.length); return g; };
+  // Platz 1: 21 Eichel klopft, Platz 2: 20 Laub klopft mit, Geber: 9 bleibt verschont
+  let g = start(['EA EK G7', 'GK GO H7', 'E9 S7 H8'], 'S8 HX G9');
+  zug(g, { type: 'klopfen' }); assert.equal(g.view(2).klopfen, true); zug(g, { type: 'klopfen' });
+  assert.equal(g.geklopft, 1); assert.deepEqual(g.mitgeklopft, [2]); assert.equal(g.phase, 'zug', 'die übrigen haben noch ihren Zug'); assert.deepEqual(g.offen, [0]);
+  schieb(g); assert.deepEqual(g.ergebnis.zuwenig, [2]); assert.deepEqual(g.ergebnis.verlierer, [2]); assert.deepEqual(g.leben, [3, 3, 2]);
+  // Genauso viel reicht: Dann verliert ganz normal die schlechteste Hand
+  g = start(['EA EK G7', 'GA GO H7', 'E9 S7 H8'], 'S8 HX G9'); zug(g, { type: 'klopfen' }); zug(g, { type: 'klopfen' }); schieb(g);
+  assert.deepEqual(g.ergebnis.zuwenig, []); assert.deepEqual(g.leben, [2, 3, 3]);
+  // Zwei klopfen mit, beide zu wenig; einer schwimmt schon und ist raus
+  g = start(['EA EK G7', 'GK GO H7', 'SK SO H8'], 'S8 HX G9', [0, 3, 1]); zug(g, { type: 'klopfen' }); zug(g, { type: 'klopfen' }); zug(g, { type: 'klopfen' });
+  assert.deepEqual(g.leben, [-1, 3, 0]); assert.equal(g.phase, 'aufdecken');
+  // Feuer geht vor: alle andern verlieren je ein Leben
+  g = start(['EX EK G7', 'GK GO H7', 'EA GA H8'], 'S8 HX G9', null, 'SA S9 E8'); zug(g, { type: 'klopfen' }); zug(g, { type: 'klopfen' }); zug(g, { type: 'tauschen', gib: 'H8', nimm: 'SA' });
+  assert.deepEqual(g.leben, [3, 2, 2]);
+  // Klopfen nach dem Zug: Mitklopfen geht nur anstelle des letzten Zuges
+  g = spiel(DREI, 'SK SO S9', { rules: { klopfen: 'danach', ersteRunde: true } }); zug(g, { type: 'klopfen' }); schieb(g); assert.equal(g.nach, false); assert.equal(g.turn, 0);
+  // Gespeicherte Partie von vor dieser Regel lässt sich laden
+  const alt = JSON.parse(JSON.stringify(spiel(DREI, 'SK SO S9'))); delete alt.schubWeg; delete alt.mitgeklopft;
+  const l = Game.fromJSON(alt); l.act(1, { type: 'schieben' }); assert.deepEqual(l.view(1).mitgeklopft, []);
 });
 
 test('Leerer Stapel: abgelegte Karten werden neu gemischt, keine Karte geht verloren', () => {
@@ -204,7 +240,7 @@ test('Fremde Karten bleiben geheim, Speichern und Laden ändert nichts', () => {
 });
 
 test('Bots: viele komplette Partien mit allen Einstellungen, immer genau ein Sieger', () => {
-  const s = { partien: 0, runden: 0, zuege: 0, einund: 0, feuer: 0, klopf: 0, klopfVerliert: 0, max: 0 };
+  const s = { partien: 0, runden: 0, zuege: 0, einund: 0, feuer: 0, klopf: 0, klopfVerliert: 0, mit: 0, mitVerliert: 0, max: 0 };
   for (let k = 0; k < 700; k++) {
     const n = 2 + (k % 7), rules = Object.fromEntries(R.SCHALTER.map((x, j) => [x.id, x.werte[Math.floor(k / 7 / 3 ** j) % x.werte.length][0]]));
     const g = new Game({ players: n, rules }), memo = Array.from({ length: n }, () => ({}));
@@ -213,7 +249,7 @@ test('Bots: viele komplette Partien mit allen Einstellungen, immer genau ein Sie
       assert.ok(++schritte < 6000, 'Partie endet nicht');
       const seat = g.phase === 'aufdecken' ? g.aktive.find((i) => !g.ready.includes(i)) : g.turn;
       g.act(seat, Bots.decide(g.botView(seat), memo[seat]));
-      for (const e of g.takeEvents()) if (e.t === 'aufdecken') { s.runden++; s.max = Math.max(s.max, g.zuege); s.zuege += g.zuege; s.einund += e.einund.length; s.feuer += e.feuer.length; if (e.grund === 'klopfen') { s.klopf++; if (e.verlierer.includes(e.geklopft)) s.klopfVerliert++; } }
+      for (const e of g.takeEvents()) if (e.t === 'aufdecken') { s.runden++; s.max = Math.max(s.max, g.zuege); s.zuege += g.zuege; s.einund += e.einund.length; s.feuer += e.feuer.length; s.mit += e.mitgeklopft.length; s.mitVerliert += e.zuwenig.length; if (e.grund === 'klopfen') { s.klopf++; if (e.verlierer.includes(e.geklopft)) s.klopfVerliert++; } }
     }
     assert.equal(g.aktive.length, 1); assert.equal(g.sieger, g.aktive[0]); s.partien++;
   }

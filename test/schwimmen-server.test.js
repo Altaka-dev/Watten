@@ -44,7 +44,7 @@ function spiele(c) {
   if (g.phase === 'geber') c.act({ type: Math.random() < 0.5 ? 'behalten' : 'anderes' });
   else if (g.nach) c.act({ type: 'fertig' });
   else if (g.klopfen && Math.random() < 0.4) c.act({ type: 'klopfen' });
-  else if (Math.random() < 0.6) c.act({ type: 'tauschen', gib: g.hand[0], nimm: g.mitte[1] });
+  else if (!g.schieben || Math.random() < 0.6) c.act({ type: 'tauschen', gib: g.hand[0], nimm: g.mitte[1] });
   else c.act({ type: 'schieben' });
 }
 

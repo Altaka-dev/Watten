@@ -32,7 +32,7 @@ class Game {
   }
 
   toJSON() { const { events, ...rest } = this; return rest; }
-  static fromJSON(d) { return Object.assign(Object.create(Game.prototype), d, { events: [], rules: R.pruefen(d.rules) }); }
+  static fromJSON(d) { return Object.assign(Object.create(Game.prototype), { schubWeg: Array(d.n).fill(false), mitgeklopft: [] }, d, { events: [], rules: R.pruefen(d.rules) }); }
   takeEvents() { const e = this.events; this.events = []; return e; }
 
   dabei(i) { return this.leben[i] >= 0; }
@@ -47,7 +47,9 @@ class Game {
     this.mitte = [];
     this.zuege = 0;                   // Züge seit dem Austeilen
     this.geschoben = 0;               // direkt hintereinander geschoben
-    this.geklopft = null;             // Platz
+    this.schubWeg = Array(this.n).fill(false); // Schieben darf jeder nur einmal pro Austeilen
+    this.geklopft = null;             // Platz dessen, der zuerst geklopft hat
+    this.mitgeklopft = [];            // wer danach auch geklopft hat, braucht mindestens so viel wie der Erste
     this.offen = null;                // nach dem Klopfen: wer noch einen Zug hat
     this.nach = false;                // hat gezogen und darf noch klopfen
     this.letzte = Array(this.n).fill(null);
@@ -76,7 +78,7 @@ class Game {
   /** Warum darf der, der dran ist, nicht klopfen? null: Er darf. */
   klopfSperre() {
     if (this.phase !== 'zug') return 'Klopfen geht gerade nicht.';
-    if (this.geklopft != null) return 'Es wurde schon geklopft.';
+    if (this.geklopft != null) return this.nach ? 'Es wurde schon geklopft.' : null; // mitklopfen geht nur anstelle des letzten Zuges
     if (!this.rules.ersteRunde && (this.nach ? this.zuege - 1 : this.zuege) < this.aktive.length) return 'Klopfen geht erst, wenn jeder einmal dran war.';
     return null;
   }
@@ -126,6 +128,8 @@ class Game {
         break;
       }
       case 'schieben':
+        soll(!this.schubWeg[seat], 'Du hast in dieser Runde schon geschoben. Tausch oder klopf.');
+        this.schubWeg[seat] = true;
         this.geschoben++;
         this.letzte[seat] = 'schiebt';
         this.events.push({ t: 'schieben', seat });
@@ -149,10 +153,10 @@ class Game {
   }
 
   klopfen(seat) {
-    this.geklopft = seat;
-    this.offen = this.aktive.filter((i) => i !== seat);
-    this.letzte[seat] = 'hat geklopft';
-    this.events.push({ t: 'klopfen', seat });
+    const mit = this.geklopft != null;
+    if (mit) { this.mitgeklopft.push(seat); this.offen = this.offen.filter((i) => i !== seat); } else { this.geklopft = seat; this.offen = this.aktive.filter((i) => i !== seat); }
+    this.letzte[seat] = mit ? 'hat mitgeklopft' : 'hat geklopft';
+    this.events.push({ t: 'klopfen', seat, mit, erster: this.geklopft });
   }
 
   zugEnde(seat) {
@@ -175,13 +179,16 @@ class Game {
     const haende = this.aktive.map((seat) => ({ seat, karten: this.haende[seat].slice(), wert: R.werten(this.haende[seat], this.rules) }));
     const feuer = haende.filter((h) => h.wert.art === 'feuer').map((h) => h.seat);
     const einund = haende.filter((h) => h.wert.art === '31').map((h) => h.seat);
-    const verlierer = feuer.length ? this.aktive.filter((i) => !feuer.includes(i)) : R.verlierer(haende, this.rules);
+    // Wer mitgeklopft hat und weniger hat als der Erste, verliert allein. Die schlechteste Hand kommt dann davon.
+    const pkt = (i) => haende.find((h) => h.seat === i).wert.punkte;
+    const zuwenig = feuer.length ? [] : this.mitgeklopft.filter((i) => pkt(i) < pkt(this.geklopft));
+    const verlierer = feuer.length ? this.aktive.filter((i) => !feuer.includes(i)) : zuwenig.length ? zuwenig : R.verlierer(haende, this.rules);
     // Gingen alle Verbliebenen gleichzeitig unter, zählt es nicht: neu austeilen
     const wiederholt = this.aktive.every((i) => verlierer.includes(i) && this.leben[i] === 0);
     const vorher = this.leben.slice();
     if (!wiederholt) for (const i of verlierer) this.leben[i]--;
     this.ergebnis = {
-      grund: feuer.length ? 'feuer' : einund.length ? '31' : 'klopfen', geklopft: this.geklopft, feuer, einund, haende, verlierer: wiederholt ? [] : verlierer, wiederholt,
+      grund: feuer.length ? 'feuer' : einund.length ? '31' : 'klopfen', geklopft: this.geklopft, mitgeklopft: this.mitgeklopft.slice(), zuwenig, feuer, einund, haende, verlierer: wiederholt ? [] : verlierer, wiederholt,
       schwimmt: verlierer.filter((i) => this.leben[i] === 0 && vorher[i] === 1), raus: verlierer.filter((i) => this.leben[i] < 0),
     };
     this.turn = null; this.offen = null; this.nach = false;
@@ -213,8 +220,8 @@ class Game {
     return {
       phase: this.phase, n: this.n, rules: this.rules, runde: this.runde, dealer: this.dealer, turn: this.turn,
       leben: this.leben.slice(), hand: this.haende[seat].slice(), mitte: this.mitte.slice(), verdeckt: this.phase === 'geber' ? 3 : 0,
-      stapel: this.stapel.length, geschoben: this.geschoben, geklopft: this.geklopft, offen: this.offen && this.offen.slice(), letzte: this.letzte.slice(),
-      ersteRunde: this.ersteRunde, nach: this.nach, ziehen, klopfen: dran && !this.klopfSperre(), sperre: this.klopfSperre(),
+      stapel: this.stapel.length, geschoben: this.geschoben, geklopft: this.geklopft, mitgeklopft: this.mitgeklopft.slice(), offen: this.offen && this.offen.slice(), letzte: this.letzte.slice(),
+      ersteRunde: this.ersteRunde, nach: this.nach, ziehen, schieben: ziehen && !this.schubWeg[seat], geschobenSchon: this.schubWeg[seat], klopfen: dran && !this.klopfSperre(), sperre: this.klopfSperre(),
       ready: this.ready.slice(), sieger: this.sieger, ergebnis: this.ergebnis,
     };
   }

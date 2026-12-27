@@ -30,11 +30,11 @@ function geschenk(mitte, bekannt, rules) {
   return best >= 31 ? 6 : best >= 30 ? 3 : 0;
 }
 
-function willKlopfen(v, memo) {
+function willKlopfen(v, memo, nachlass = 0) {
   const n = v.leben.filter((l) => l >= 0).length;
   // Jede Runde ein neuer, leicht anderer Entschluss: mal mutig, mal vorsichtig
   if (memo.runde !== v.runde) { memo.runde = v.runde; memo.mut = streuung(3); memo.zug = 0; }
-  const schwelle = Math.min(28, KLOPFEN[n] + memo.mut + JE_RUNDE * Math.max(0, memo.zug - 2) + (v.leben[v.seat] === 0 ? 0.7 : 0));
+  const schwelle = Math.min(28, KLOPFEN[n] + memo.mut + JE_RUNDE * Math.max(0, memo.zug - 2) + (v.leben[v.seat] === 0 ? 0.7 : 0)) - nachlass;
   // Zieht es sich, wird jeder Bot ungeduldig. Sonst könnten zwei gute Hände ewig aufeinander warten.
   return punkte(v.hand, v.rules) >= schwelle - 1.5 * Math.max(0, memo.zug - 8);
 }
@@ -57,7 +57,7 @@ function decide(v, memo = {}) {
   let n = v.seat; do n = (n + 1) % v.n; while (v.leben[n] < 0);
   const wert = (hand, mitte) => (letzter ? punkte(hand, v.rules) : aussicht(hand, rest, v.rules) - (R.sofort(hand, v.rules) ? 0 : geschenk(mitte, v.bekannt[n], v.rules)));
 
-  const wahl = [{ a: { type: 'schieben' }, w: wert(v.hand, v.mitte) + 0.05 }];
+  const wahl = v.schieben ? [{ a: { type: 'schieben' }, w: wert(v.hand, v.mitte) + 0.05 }] : [];
   for (const gib of v.hand) for (const nimm of v.mitte) {
     const hand = v.hand.map((c) => (c === gib ? nimm : c)), mitte = v.mitte.map((c) => (c === nimm ? gib : c));
     wahl.push({ a: { type: 'tauschen', gib, nimm }, w: wert(hand, mitte) });
@@ -65,8 +65,14 @@ function decide(v, memo = {}) {
   wahl.push({ a: { type: 'alle' }, w: wert(v.mitte, v.hand) });
   if (!letzter) for (const x of wahl) if (x.w < 200) x.w += streuung(0.6); // nicht immer dasselbe
   wahl.sort((a, b) => b.w - a.w);
-  // Klopfen statt ziehen, wenn die Hand reicht und kein Volltreffer daliegt
-  if (v.klopfen && wahl[0].w < 200 && willKlopfen(v, memo)) return { type: 'klopfen' };
+  const opfer = v.schieben ? 0 : Math.max(0, wert(v.hand, v.mitte) - wahl[0].w); // so viel kostet es, tauschen zu müssen
+  if (letzter) {
+    // Mitklopfen ist riskant: nur, wenn Tauschen die Hand verdirbt und sie vermutlich mit dem Ersten mithält
+    const p = punkte(v.hand, v.rules);
+    return v.klopfen && opfer > 0 && p >= 28 - Math.min(5, opfer * 0.6) + streuung(1) ? { type: 'klopfen' } : wahl[0].a;
+  }
+  // Klopfen statt ziehen, wenn die Hand reicht und kein Volltreffer daliegt. Wer nur noch verschlechtern könnte, klopft eher.
+  if (v.klopfen && wahl[0].w < 200 && willKlopfen(v, memo, Math.min(5, opfer * 0.8))) return { type: 'klopfen' };
   return wahl[0].a;
 }
 

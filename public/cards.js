@@ -14,7 +14,9 @@ const Cards = (() => {
   let deck = 'klassisch';
   try { const d = JSON.parse(localStorage.getItem('watten-blatt')); if (Object.hasOwn(DECKS, d)) deck = d; } catch { /* dann eben das klassische */ }
   const hat = (d, c) => (c === 'S6' ? DECKS[d].weli : DECKS[d].farben.includes(c[0]));
-  const url = (c, d = deck) => `img/${hat(d, c) ? DECKS[d].ordner : ''}${c}.webp${V}`;
+  // Schwimmen kennt keine Kritischen: Dort zeigt das klassische Blatt diese drei Karten ohne die Namen Max, Bell und Spitz
+  const OHNE_NAMEN = document.body.classList.contains('schwimmen') ? ['HK', 'S7', 'E7'] : [];
+  const url = (c, d = deck) => d === 'klassisch' && OHNE_NAMEN.includes(c) ? `img/schwimmen/${c}.webp${V}` : `img/${hat(d, c) ? DECKS[d].ordner : ''}${c}.webp${V}`;
   const SUIT = { E: 'Eichel', G: 'Laub', H: 'Herz', S: 'Schell' };
   const RANK = { 6: 'Weli', 7: 'Siebener', 8: 'Achter', 9: 'Neuner', X: 'Zehner', U: 'Unter', O: 'Ober', K: 'König', A: 'Sau' };
   const name = (c) => (c === 'S6' ? 'Weli' : `${SUIT[c[0]]}-${RANK[c[1]]}`);
