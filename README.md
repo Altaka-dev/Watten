@@ -32,7 +32,7 @@ Einer öffnet die Adresse, macht einen Tisch auf und schickt den Einladungslink 
 
 ## Mehrere Spiele, eine Adresse
 
-Auf der Startseite wählt man **Watten**, **Schwimmen**, das **Stich-Ansage-Spiel** oder **Schafkopf**. Name, PIN und Figur gelten für alle, die Statistik ist getrennt. Einladungslinks führen immer gleich zum richtigen Spiel. Bei Schwimmen spielen zwei bis acht Leute. Leere Plätze am Tisch fallen beim Start einfach weg, oder der Gastgeber setzt Bots dazu.
+Auf der Startseite wählt man **Watten**, **Schwimmen**, das **Stich-Ansage-Spiel**, **Schafkopf** oder **Blackjack**. Name, PIN und Figur gelten für alle, die Statistik ist getrennt. Einladungslinks führen immer gleich zum richtigen Spiel. Bei Schwimmen spielen zwei bis acht Leute. Leere Plätze am Tisch fallen beim Start einfach weg, oder der Gastgeber setzt Bots dazu.
 
 ## Gut zu wissen
 
@@ -131,3 +131,11 @@ Rundenwerte, der Abstand für Gestrichen und die Bummerl-Voreinstellung stehen o
 - Wie mutig Bots ansagen, steht in `schafkopf/bots.js` bei `P`: kleinere Zahlen, mutigere Bots.
 - `schafkopf/kontrolle.js` ist eine zweite, unabhängige Regelprüfung. Sie wird nur von den Tests benutzt und vergleicht 10.000 Zufallsspiele.
 - `test/schafkopf-pruefblatt.test.js` rechnet die 20 Situationen vom Prüfblatt nach.
+
+## Blackjack anpassen
+
+- Regeln, Abrechnung und Tipp-Hilfe stehen in `public/blackjack-regeln.js`, Plätze, Chips und Rundenablauf in `blackjack/engine.js`, dort auch die Zeiten bei `ZEIT`.
+- Eigene Kartenbilder kommen nach `public/img/blackjack/`. Welche Dateinamen gelten, steht dort in `LIES-MICH.txt`. Was fehlt, zeichnet die Seite selbst.
+- Der Tisch liegt als `public/img/casino-tisch.webp` (PC) und `casino-tisch-hoch.webp` (Handy), die Chips als `public/img/chips/<Wert>.webp`. 1, 5, 25 und 1000 sind noch unbenutzt und für ein späteres Spiel wie Poker da.
+- Wie mutig Bots setzen und wie oft sie sich irren, steht in `blackjack/bots.js` bei `CHARAKTERE`.
+- Vorteil der Bank nachmessen: `node blackjack/simulation.js 10000000`. Mit den Standardregeln müssen etwa 0,2 bis 0,7 % herauskommen.

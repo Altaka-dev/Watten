@@ -1,7 +1,9 @@
 'use strict';
 /* Startseite: Karten in den Kacheln, Einstellungen und App aufs Handy. Das Konto steht in konto.js. */
 /* Dieselben Karten wie im Spiel, auch das gewählte Kartendesign */
-for (const f of document.querySelectorAll('.karten:not(.eigen)')) f.innerHTML = f.dataset.karten.split(' ').map((c) => Cards.svg(c)).join('');
+for (const f of document.querySelectorAll('.karten:not(.eigen,.franz)')) f.innerHTML = f.dataset.karten.split(' ').map((c) => Cards.svg(c)).join('');
+const franz = document.querySelector('.karten.franz');
+BJKarten.bereit.then(() => { franz.innerHTML = franz.dataset.karten.split(' ').map((c) => BJKarten.html(c)).join(''); });
 WKarten.bereit.then(() => { const f = document.querySelector('.karten.eigen'); f.innerHTML = f.dataset.karten.split(' ').map((c) => WKarten.html(c)).join(''); });
 document.querySelector('.k-stiche .name').alt = WREGELN.NAME;
 if (WREGELN.NAME !== 'Wizard') { const b = document.createElement('strong'); b.className = 'name'; b.textContent = WREGELN.NAME; document.querySelector('.k-stiche .name').replaceWith(b); } // umbenannt: Schrift statt Bild

@@ -23,10 +23,10 @@ const ROOM_TTL = 2 * 3600_000;    // leere Räume nach 2 Stunden aus dem Arbeits
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
 };
 
-const SEITEN = { '/': '/start.html', '/watten': '/index.html', '/schwimmen': '/schwimmen.html', '/stiche': '/stiche.html', '/schafkopf': '/schafkopf.html', '/abend': '/abend.html' };
+const SEITEN = { '/': '/start.html', '/watten': '/index.html', '/schwimmen': '/schwimmen.html', '/stiche': '/stiche.html', '/schafkopf': '/schafkopf.html', '/blackjack': '/blackjack.html', '/abend': '/abend.html' };
 
 /** Welche eigenen Kartenbilder liegen schon im Ordner? Für die andern zeigt der Browser den Platzhalter. */
 function kartenbilder(res) {
@@ -34,6 +34,16 @@ function kartenbilder(res) {
   fs.readdir(dir, (err, namen) => {
     const liste = {};
     for (const n of err ? [] : namen) if (n.endsWith('.webp')) try { liste[n.slice(0, -5)] = Math.round(fs.statSync(path.join(dir, n)).mtimeMs / 1000); } catch { /* gerade gelöscht */ }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' }).end(JSON.stringify(liste));
+  });
+}
+
+/** Eigene Bilder für Blackjack: Name ohne Endung und die Datei dazu. Was fehlt, zeichnet der Browser selbst. */
+function blackjackbilder(res) {
+  const dir = path.join(PUBLIC, 'img', 'blackjack');
+  fs.readdir(dir, (err, namen) => {
+    const liste = {};
+    for (const n of err ? [] : namen) { const m = /^([a-z0-9-]+)\.(webp|png|jpg)$/.exec(n); if (m) try { liste[m[1]] = `${n}?v=${Math.round(fs.statSync(path.join(dir, n)).mtimeMs / 1000)}`; } catch { /* gerade gelöscht */ } }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' }).end(JSON.stringify(liste));
   });
 }
@@ -48,6 +58,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (p === '/img/stiche/liste.json') return kartenbilder(res);
+  if (p === '/img/blackjack/liste.json') return blackjackbilder(res);
   p = SEITEN[p] || p;
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC + path.sep) || p.includes('\0')) { res.writeHead(404).end(); return; }
@@ -741,7 +752,9 @@ const SchwimmRaum = require('./schwimmen/raum')({ Room, UserError, Store, send, 
 const StichRaum = require('./stiche/raum')({ SchwimmRaum, UserError, Store, isBot, BOT_TAKEOVER, Abend });
 /** Tische für Schafkopf, immer zu viert */
 const SchafkopfRaum = require('./schafkopf/raum')({ StichRaum, UserError, Store, isBot, BOT_TAKEOVER });
-const RAEUME = { watten: Room, schwimmen: SchwimmRaum, stiche: StichRaum, schafkopf: SchafkopfRaum };
+/** Offene Tische für Blackjack: Kommen und Gehen jederzeit, kein gemeinsamer Start */
+const BlackjackRaum = require('./blackjack/raum')({ Room, UserError, Store, send });
+const RAEUME = { watten: Room, schwimmen: SchwimmRaum, stiche: StichRaum, schafkopf: SchafkopfRaum, blackjack: BlackjackRaum };
 Object.assign(Abend, require('./abend/raum')({ SchwimmRaum, UserError, Store, send, RAEUME }));
 RAEUME.abend = Abend.AbendRaum;
 /** Welches Spiel wollte der Browser? Ältere und Watten-Seiten schicken nichts mit. */
@@ -755,7 +768,11 @@ async function findRoom(ws, input) {
   let room = rooms.get(code);
   if (!room && /^[A-Z]{5}$/.test(code)) {
     if (!loading.has(code)) {
-      loading.set(code, Store.loadRoom(code).then((d) => rooms.get(code) || (d && d.game ? Object.assign((RAEUME[d.spiel] || Room).restore(d), { abend: d.abend || null }) : null)).finally(() => loading.delete(code)));
+      loading.set(code, Store.loadRoom(code).then((d) => {
+        if (rooms.has(code)) return rooms.get(code);
+        const r = d && d.game ? (RAEUME[d.spiel] || Room).restore(d) : null; // null: ein Blackjack-Tisch, der inzwischen geschlossen ist
+        return r && Object.assign(r, { abend: d.abend || null });
+      }).finally(() => loading.delete(code)));
     }
     try { room = await loading.get(code); } catch (e) {
       console.error('Partie nicht ladbar:', e.message);
@@ -832,7 +849,7 @@ async function tischName(ws, input) {
 async function statistik(ws, spiel) {
   const leute = ws.room ? ws.room.seats.filter((s) => s && !s.bot) : ws.user ? [{ uid: ws.user.id, name: ws.user.name }] : [];
   if (spiel !== 'watten') {
-    const list = await (spiel === 'stiche' ? Store.sticheStats : spiel === 'schafkopf' ? Store.schafkopfStats : Store.schwimmenStats)(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
+    const list = await (spiel === 'stiche' ? Store.sticheStats : spiel === 'schafkopf' ? Store.schafkopfStats : spiel === 'blackjack' ? Store.blackjackStats : Store.schwimmenStats)(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
     return send(ws, { type: 'stats', durable: Store.durable, list, gaeste: leute.filter((s) => !s.uid).map((s) => s.name), konto: !!ws.user });
   }
   const list = await Store.stats(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));

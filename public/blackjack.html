@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a0e06">
+<meta property="og:site_name" content="Kartenrunde">
+<title>Blackjack</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%2314141a'/><path fill='%23f0c04c' d='M12 3c2 5 8 8 8 13 0 3-2 5-4.500 5-1.500 0-2.500-.8-3-2 .2 1.500.6 2.300 1.500 3h-4c.9-.7 1.300-1.500 1.500-3-.5 1.200-1.500 2-3 2C6 21 4 19 4 16c0-5 6-8 8-13z'/></svg>">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/img/app-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kartenrunde">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="schwimmen.css">
+<link rel="stylesheet" href="stiche.css">
+<link rel="stylesheet" href="blackjack.css">
+</head>
+<body class="schwimmen blackjack">
+<main id="home" class="screen">
+  <div class="hero"><div class="fan" id="fan" aria-hidden="true"></div>
+  <h1>Blackjack</h1>
+  <p class="lead">Gegen die Bank, allein oder mit bis zu sieben Leuten. Nur Spielchips ohne Wert.</p></div>
+  <div class="sheet">
+  <button id="btn-resume" class="btn primary wide" hidden></button>
+  <form id="form-home" autocomplete="off">
+    <div id="gast"><label for="in-name">Dein Name</label>
+    <input id="in-name" maxlength="16" required placeholder="Zum Beispiel Vroni">
+    <button type="button" id="btn-login" class="btn quiet">Mit PIN anmelden, damit deine Statistik zählt</button></div>
+    <div id="angemeldet" hidden><span>Du spielst als <strong id="konto-name"></strong></span><button type="button" id="btn-konto" class="btn">Konto</button></div>
+    <button type="submit" id="btn-create" class="btn primary wide" value="create">Tisch aufmachen und losspielen</button>
+    <div class="or">oder an einen Tisch dazusetzen</div>
+    <label for="in-code">Einladungscode</label>
+    <div class="row"><input id="in-code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" spellcheck="false">
+    <button type="submit" id="btn-join" class="btn" value="join">Beitreten</button></div>
+  </form>
+  <p id="home-msg" class="msg" role="alert"></p>
+  <a class="btn quiet anderes" href="/">Anderes Spiel wählen</a>
+  </div>
+</main>
+
+<main id="tisch" hidden>
+  <header class="bjkopf"><button id="btn-auf" type="button" class="rand">Aufhören</button><div><b id="runde-info"></b><span id="regel-info"></span></div><button id="btn-pause" type="button" class="rand">Pause</button></header>
+  <section id="bank" class="bank" aria-label="Bank"><div id="bank-karten" class="bankkarten"></div><div class="bankname"><span>Bank</span><b id="bank-wert" hidden></b></div></section>
+  <section class="bjmitte">
+    <div id="andere" class="andere" aria-label="Mitspieler"></div>
+    <div id="einladen" class="einladen" hidden><p>Du spielst gerade allein. Hol dir Leute dazu, sie können jederzeit einsteigen.</p><p class="ecode">Code <strong id="ein-code"></strong></p><div class="btns"><button id="btn-copy" type="button" class="btn">Einladungslink kopieren</button><button id="btn-ein-bot" type="button" class="btn">Bot dazusetzen</button></div></div>
+    <p id="zuschauer" class="bjzuschauer"></p>
+  </section>
+  <section class="bjmein">
+    <div id="meine" class="meine" aria-label="Deine Hand"></div>
+    <div id="status" class="bjstatus"><span id="status-text" aria-live="polite"></span><span id="uhr" class="uhr" hidden></span></div>
+    <p id="tipp" class="tipp" hidden></p>
+    <div id="knoepfe" class="bjknoepfe"></div>
+  </section>
+  <footer class="bjfuss"><div id="selbst" class="selbst"></div>
+    <div class="tools2"><button id="btn-tipp" type="button" class="tool" aria-label="Tipp-Hilfe" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.8.6 1 1.300 1 2.100h5c0-.8.200-1.500 1-2.100A6 6 0 0 0 12 3z"/></svg></button><button id="btn-rang" type="button" class="tool" aria-label="Rangliste"><svg viewBox="0 0 24 24"><path d="M4 20v-7h5v7M9.500 20V6h5v14M15 20v-10h5v10M3 20h18"/></svg></button><button id="btn-emote" type="button" class="tool" aria-label="Emote schicken" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3c5.5 0 10 3.600 10 8s-4.500 8-10 8c-1 0-2-.1-3-.4L4 21l1.200-4.200C3.200 15.300 2 13.200 2 11c0-4.400 4.500-8 10-8z"/><path d="M8 10v.1M16 10v.1M8.500 13.500c2 2 5 2 7 0"/></svg></button><button id="btn-menu" type="button" class="tool" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+    <div id="emotes" class="emotes" hidden></div>
+  </footer>
+</main>
+
+<div id="fx" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+<div id="notice" role="status"></div>
+<div id="moment" popover="manual" aria-hidden="true"></div>
+<div id="offline" hidden>Verbindung unterbrochen. Ich verbinde dich wieder …</div>
+
+<dialog id="dlg-ende"></dialog>
+<dialog id="dlg-rang"><h2>Rangliste</h2><p class="small">Es zählt der Gewinn, nachgeholte Chips sind abgezogen.</p><ol id="rang" class="rang"></ol><form method="dialog"><button class="btn primary">Schließen</button></form></dialog>
+<dialog id="dlg-stats"></dialog>
+<dialog id="dlg-login"><h2>Name und PIN</h2>
+  <p>Mit der PIN gehört der Name dir, und deine Statistik zählt auf jedem Gerät. Auf diesem Gerät brauchst du sie nur einmal.</p>
+  <form id="form-login" class="konto">
+    <label for="lg-name">Name</label><input id="lg-name" maxlength="16" required autocomplete="username">
+    <label for="lg-pin">PIN, vier Ziffern</label><input id="lg-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern" aria-describedby="lg-hint">
+    <p id="lg-hint" class="small">Nimm nicht die PIN von deiner Bankkarte oder deinem Handy.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn primary wide" value="anmelden">Anmelden</button>
+    <button type="submit" class="btn wide" value="neu">Zum ersten Mal hier: Name neu anlegen</button>
+    <button type="button" class="btn quiet zu">Abbrechen</button>
+  </form>
+</dialog>
+<dialog id="dlg-konto"><h2>Konto</h2>
+  <div class="stack"><button id="btn-meine" class="btn primary">Meine Statistik</button></div>
+  <form id="form-name" class="konto">
+    <label for="kt-name">Name</label><div class="row"><input id="kt-name" maxlength="16" required autocomplete="off"><button type="submit" class="btn">Ändern</button></div>
+    <p class="kmsg" role="alert"></p>
+  </form>
+  <details><summary>PIN ändern</summary><form id="form-pin" class="konto">
+    <label for="kt-alt">Alte PIN</label><input id="kt-alt" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern">
+    <label for="kt-neu">Neue PIN</label><input id="kt-neu" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password" title="Vier Ziffern">
+    <p class="small">Deine anderen Geräte müssen sich danach neu anmelden.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn">PIN ändern</button>
+  </form></details>
+  <div class="stack"><button id="btn-abmelden" class="btn">Auf diesem Gerät abmelden</button><button type="button" class="btn quiet zu">Schließen</button></div>
+</dialog>
+<dialog id="dlg-avatar"><h2>Wer willst du sein?</h2><div id="avatars" class="avatars"></div><form method="dialog"><button class="btn">Schließen</button></form></dialog>
+<dialog id="dlg-menu">
+  <h2>Menü</h2>
+  <label for="vol">Lautstärke</label>
+  <div class="row volrow"><input type="range" id="vol" min="0" max="100"><button id="btn-mute" class="btn"></button></div>
+  <div class="menucode"><span>Einladungscode <strong id="menu-code"></strong></span><button id="btn-copy2" type="button" class="btn">Link kopieren</button></div>
+  <div class="stack"><button id="btn-regeln" type="button" class="btn">Regeln und Bots einstellen</button><button id="btn-rules" type="button" class="btn">Regeln nachlesen</button><button id="btn-stats" type="button" class="btn">Statistik</button><button id="btn-figur" type="button" class="btn">Figur wählen</button><button id="btn-schauen" type="button" class="btn">Nur zuschauen</button><button id="btn-emute" type="button" class="btn"></button><button id="btn-safe" type="button" class="btn" aria-describedby="safe-note"></button><p id="safe-note" class="small note">Mit Vertippschutz gilt bei Ziehen, Halten und den anderen Zügen erst der zweite Tipp.</p></div>
+  <form method="dialog"><button class="btn primary wide">Weiterspielen</button></form>
+</dialog>
+<dialog id="dlg-regeln">
+  <h2>Tisch einstellen</h2>
+  <p id="regel-ab" class="small"></p>
+  <div id="schalter"></div>
+  <h3>Bots</h3><div id="bots"></div><button id="btn-bot" type="button" class="btn">Bot dazusetzen</button>
+  <form method="dialog"><button class="btn primary wide">Fertig</button></form>
+</dialog>
+<dialog id="dlg-rules">
+  <h2>So geht Blackjack</h2>
+  <div id="regeltext"></div>
+  <form method="dialog"><button class="btn primary">Schließen</button></form>
+</dialog>
+
+<script src="zeichen.js"></script>
+<script src="blackjack-regeln.js"></script>
+<script src="blackjack-karten.js"></script>
+<script src="figuren.js"></script>
+<script src="klang.js" data-musik="entspannt"></script>
+<script src="blackjack.js"></script>
+</body>
+</html>

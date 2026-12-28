@@ -1,0 +1,9 @@
+Hier hinein kommen eigene Kartenbilder für Blackjack.
+
+Dateinamen (alles klein geschrieben, Endung .webp, .png oder .jpg):
+  kreuz-2 bis kreuz-10, kreuz-bube, kreuz-dame, kreuz-koenig, kreuz-ass
+  genauso mit pik, herz und karo
+  dazu rueckseite
+
+Seitenverhältnis wie bei den Watten-Karten: 340 zu 600 (zum Beispiel 680 x 1200 Pixel).
+Fehlt ein Bild, zeigt die Seite dafür die gezeichnete Karte.

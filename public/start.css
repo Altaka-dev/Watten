@@ -8,7 +8,7 @@ body.start:before{background:url(img/start-hintergrund.webp) center/cover}
 .ecke button:hover{background:#1c2a24}.ecke svg{display:block;width:100%;height:100%;fill:currentColor}
 .ecke .da:after{content:"";position:absolute;margin:-10px 0 0 10px;width:12px;height:12px;border-radius:50%;background:#6fd07c;border:2px solid #0a0f12}
 
-.kacheln{--k:min(21.5vw,45dvh,400px);display:grid;grid-template-columns:repeat(4,var(--k));gap:calc(var(--k)*.07)}
+.kacheln{--k:min(17.4vw,45dvh,360px);display:grid;grid-template-columns:repeat(5,var(--k));gap:calc(var(--k)*.07)}
 .kachel{position:relative;display:grid;justify-items:center;gap:calc(var(--k)*.04);padding:calc(var(--k)*.04) calc(var(--k)*.03) calc(var(--k)*.055);border-radius:calc(var(--k)*.095);border:3px solid #d5a550;color:#fdf0cf;text-decoration:none;touch-action:manipulation;
   background:radial-gradient(120% 90% at 50% 20%,#123421,#07170d);box-shadow:inset 0 0 0 1px #6b4715,0 0 0 1px #6b4715,0 12px 30px #000b;transition:transform .15s,border-color .15s}
 .k-stiche{background:radial-gradient(120% 90% at 50% 20%,#241a44,#0d0a18)}
@@ -23,7 +23,8 @@ body.start:before{background:url(img/start-hintergrund.webp) center/cover}
 .name{z-index:5;bottom:0;left:50%;transform:translateX(-50%)}
 .k-watten .name{width:90%}.k-schwimmen .name{width:93%}.k-stiche .name{width:66%}
 .k-schafkopf{background:radial-gradient(120% 90% at 50% 20%,#4a1c16,#160706)}
-.k-schafkopf strong.name{font-size:21cqw;bottom:1cqw;padding:.02em 0 .12em;background:linear-gradient(#fff3c9 12%,#eec266 48%,#a9691f 78%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 .5cqw .3cqw #1a0805) drop-shadow(0 0 1.6cqw #1a0805) drop-shadow(0 0 1cqw #000)}
+.k-blackjack{background:radial-gradient(120% 90% at 50% 20%,#2a2a33,#0b0b10)}
+.k-schafkopf strong.name,.k-blackjack strong.name{font-size:21cqw;bottom:1cqw;padding:.02em 0 .12em;background:linear-gradient(#fff3c9 12%,#eec266 48%,#a9691f 78%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 .5cqw .3cqw #1a0805) drop-shadow(0 0 1.6cqw #1a0805) drop-shadow(0 0 1cqw #000)}
 strong.name{width:100%!important;text-align:center;font:700 19cqw/1 Gotisch,serif;color:#f3cf85;text-shadow:0 2px 4px #000}
 .welle{z-index:4;width:96%;left:2%;bottom:20cqw}
 .hut{z-index:4;width:36%;left:2%;bottom:14cqw;transform:rotate(-6deg)}.uhr{z-index:4;width:14%;right:3%;bottom:4cqw}
@@ -41,7 +42,7 @@ strong.name{width:100%!important;text-align:center;font:700 19cqw/1 Gotisch,seri
 .appbild{display:block;margin:0 auto 10px}
 
 @media(max-aspect-ratio:4/5){body.start:before{background:url(img/start-hintergrund-hoch.webp) center/100% 100%}}
-@media(min-width:701px) and (max-aspect-ratio:4/5){.start h1 img{width:min(80vw,46dvh)}.start main{gap:2.5dvh}.kacheln{--k:min(40vw,30dvh);grid-template-columns:repeat(2,var(--k))}}
+@media(min-width:701px) and (max-aspect-ratio:4/5){.start h1 img{width:min(80vw,46dvh)}.start main{gap:2.5dvh}.kacheln{--k:min(29vw,30dvh);grid-template-columns:repeat(3,var(--k))}}
 /* Handy hochkant: Kacheln untereinander, Bild links, Knopf rechts */
 @media(max-width:700px) and (orientation:portrait){
   .start main{justify-content:flex-start;padding-top:calc(62px + env(safe-area-inset-top));gap:12px}
@@ -51,6 +52,7 @@ strong.name{width:100%!important;text-align:center;font:700 19cqw/1 Gotisch,seri
   .kachel{grid-template-columns:calc(var(--h)*1.22) minmax(0,1fr);align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:24px}
   .spielen{width:100%;min-height:52px;font-size:19px}
   .unten{width:min(100%,460px);flex-wrap:nowrap;gap:10px}.abendlink{flex:1.5;padding:9px 14px;gap:11px;border-radius:18px;font-size:14px}.planung{flex:1;font-size:14px;padding:7px 10px;gap:9px;border-radius:18px}.planung span{width:1.7em;height:1.7em;flex:none}
-  .kacheln{--h:clamp(96px,13.2dvh,180px);gap:9px}
+  .kacheln{--h:clamp(88px,10dvh,170px);gap:9px}
+  .planung{justify-content:center;text-align:center}.planung span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.kachel,.kachel:hover{transform:none;transition:none}}

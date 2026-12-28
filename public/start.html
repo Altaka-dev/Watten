@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0f14">
-<meta name="description" content="Watten, Schwimmen, Schafkopf und mehr: Kartenspiele online mit Freunden.">
+<meta name="description" content="Watten, Schwimmen, Schafkopf, Blackjack und mehr: Kartenspiele online mit Freunden.">
 <meta property="og:site_name" content="Kartenrunde">
 <meta property="og:title" content="Kartenrunde">
 <meta property="og:description" content="Kartenspiele online mit Freunden.">
@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="start.css">
 <script>
 // Wer mitten in einer Partie neu lädt, landet gleich wieder am Tisch
-for (const spiel of ['watten', 'schwimmen', 'stiche', 'schafkopf', 'abend']) { try { if (sessionStorage.getItem(spiel)) { location.replace('/' + spiel); break; } } catch { /* privat */ } }
+for (const spiel of ['watten', 'schwimmen', 'stiche', 'schafkopf', 'blackjack', 'abend']) { try { if (sessionStorage.getItem(spiel)) { location.replace('/' + spiel); break; } } catch { /* privat */ } }
 </script>
 </head>
 <body class="start">
@@ -45,6 +45,10 @@ for (const spiel of ['watten', 'schwimmen', 'stiche', 'schafkopf', 'abend']) { t
     </a>
     <a class="kachel k-schafkopf" href="/schafkopf">
       <span class="bild"><span class="karten" data-karten="GO EO EU" aria-hidden="true"></span><strong class="name">Schafkopf</strong></span>
+      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+    </a>
+    <a class="kachel k-blackjack" href="/blackjack">
+      <span class="bild"><span class="karten franz" data-karten="KK PA HD" aria-hidden="true"></span><strong class="name">Blackjack</strong></span>
       <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
     </a>
   </div>
@@ -98,6 +102,8 @@ for (const spiel of ['watten', 'schwimmen', 'stiche', 'schafkopf', 'abend']) { t
 <script src="cards.js"></script>
 <script src="stiche-regeln.js"></script>
 <script src="stiche-karten.js"></script>
+<script src="blackjack-regeln.js"></script>
+<script src="blackjack-karten.js"></script>
 <script src="klang.js"></script>
 <script src="konto.js"></script>
 <script src="start.js"></script>
