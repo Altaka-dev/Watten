@@ -236,13 +236,24 @@ function lernText(ziel, text) {
   }));
   return ziel;
 }
+/** Alle Trümpfe des laufenden Spiels als Karten, der stärkste zuerst. Vor der Ansage wie beim Sauspiel. */
+function trumpfTafel() {
+  const g = state && state.game, sp = (g && g.spiel) || { art: 'sauspiel' }, { herren } = R.ARTEN[sp.art], f = R.trumpffarbe(sp), box = el('div', 'folge');
+  box.append(el('h3', '', `Trümpfe beim ${sp.art === 'sie' ? 'Solo' : sp.sau ? 'Sauspiel' : R.spielName(sp)}`), el('p', '', `Links ist am stärksten. ${herren === 'U' ? 'Bei den Untern' : 'Bei Obern und Untern'} gilt immer: Eichel, Laub, Herz, Schell.`));
+  const reihe = (t, karten) => { const z = el('div', 'folge-reihe'), k = el('div', 'kk'); k.innerHTML = karten.map((c) => Cards.svg(c)).join(''); z.append(el('b', '', t), k); box.append(z); };
+  const alle = R.truempfe(sp), name = { O: 'Ober', U: 'Unter' }; let n = 1;
+  for (const w of herren) reihe(`${n++}. ${name[w]}`, alle.filter((c) => c[1] === w));
+  if (f) reihe(`${n}. ${R.FARBNAME[f]}`, alle.filter((c) => !herren.includes(c[1])));
+  if (herren === 'U') box.append(el('p', '', 'Ober sind beim Wenz kein Trumpf.'));
+  return box;
+}
 function openBegriff(k) {
   const d = $('dlg-begriffe'), box = el('div', 'begriffe');
   for (const [id, [t, x]] of Object.entries(BEGRIFFE)) { const p = el('details'); p.name = 'begriff'; p.open = id === k; p.append(el('summary', '', t), el('p', '', x)); box.append(p); }
-  $('begriffe').replaceChildren(box);
+  $('begriffe').replaceChildren(...(k ? [box] : [trumpfTafel(), box]));
   if (!d.open) d.showModal();
 }
-$('btn-begriffe').onclick = () => openBegriff();
+$('btn-begriffe').onclick = $('i-folge').onclick = () => openBegriff();
 $('btn-lern').onclick = () => { lernen = !lernen; store.set('localStorage', 'schafkopf-lernhilfe', lernen ? null : false); renderMenu(); if (state && state.game) renderAll(); };
 
 /* ---------- Regeln: Auswahl und Erklärung ---------- */
@@ -400,6 +411,9 @@ function renderInfo() {
     a.replaceChildren(el('span', 'wer', ichOder(g.spieler)), el('span', 'was', sp.sau ? 'Sauspiel auf ' : sp.art === 'sie' ? 'Sie!' : sp.farbe ? '' : R.ARTEN[sp.art].name));
     if (f) { a.lastChild.insertAdjacentHTML('beforeend', Cards.icon(f)); a.lastChild.append(sp.sau ? R.name(sp.sau) : R.spielName(sp)); }
   }
+  const h = $('i-folge'); h.hidden = !lernen; // Lernhilfe: Stärke der Ober und Unter
+  h.innerHTML = `<span>${sp && R.ARTEN[sp.art].herren === 'U' ? 'Unter' : 'Ober vor Unter'}, jeweils</span>${R.FARBEN.map((f) => Cards.icon(f)).join('<i>&gt;</i>')}`;
+  h.setAttribute('aria-label', 'Reihenfolge der Trümpfe: Eichel, Laub, Herz, Schell. Antippen für alle Trümpfe.');
   const n = [`Spiel ${g.nr}${g.spieleGesamt ? ` von ${g.spieleGesamt}` : ''}`];
   if (spieltGerade(g)) n.push(`Stich ${g.stichNr} von 8`);
   if (sp && g.partner != null) n.push(`Partner: ${ichOder(g.partner)}`);
