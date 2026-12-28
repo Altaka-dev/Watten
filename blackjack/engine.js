@@ -12,7 +12,7 @@ const R = require('../public/blackjack-regeln');
 const { RuleError } = require('../engine'); // gleiche Fehlerart wie bei den andern Spielen, damit der Server die Begründung weitergibt
 
 const soll = (ok, text) => { if (!ok) throw new RuleError(text); };
-const ZEIT = { setzen: 15_000, versicherung: 10_000, zug: 20_000, zeigen: 5000 };
+const ZEIT = { setzen: 15_000, versicherung: 10_000, zug: 20_000, zeigen: 2200 };
 const PAUSE_RUNDEN = 5;
 /* So lange dauern die Animationen im Browser. Die Uhren laufen erst danach. */
 const ANIM = { mischen: 1100, los: 250, karte: 260, bank: 520, blackjack: 700, ueberkauft: 450, verdoppelt: 250, geteilt: 350, abrechnung: 900 };
@@ -301,7 +301,7 @@ class Tisch {
     }
     this.phase = 'abrechnung';
     this.events.push({ t: 'abrechnung', liste });
-    this.bis = this.frist(ZEIT.zeigen + Math.max(0, liste.length - 3) * 400);
+    this.bis = this.frist(ZEIT.zeigen + Math.max(0, liste.length - 3) * 250);
   }
 
   neueRunde() {
