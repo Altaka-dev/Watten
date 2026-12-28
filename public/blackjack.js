@@ -8,7 +8,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const R = BJREGELN;
-const HOCH = 600 / 340;     // Höhe zu Breite einer Karte
+const HOCH = 640 / 340;     // Höhe zu Breite einer Karte
 
 const faecher = () => $('fan').replaceChildren(...['PA', 'HK', 'KD', 'RB'].map((c, i) => { const d = el('div'); d.innerHTML = BJKarten.html(c); d.style.transform = `rotate(${(i - 1.5) * 14}deg)`; return d; }));
 faecher(); BJKarten.bereit.then(() => { faecher(); if (state) renderAll(); });
@@ -225,7 +225,7 @@ function renderRegeln() {
 function regelText(r) {
   const T = [
     ['Ziel', 'Komm näher an 21 als die Bank, aber nicht darüber. Jeder spielt für sich gegen die Bank, die spielt der Computer.'],
-    ['Werte', '2 bis 10 zählen nach Zahl, Bube, Dame und König 10. Ein Ass zählt 11, solange du damit nicht über 21 kommst, sonst 1. „7 / 17“ heißt: weiche Hand, mit der nächsten Karte kannst du dich nicht überkaufen.'],
+    ['Werte', '2 bis 10 zählen nach Zahl, Bube (J), Dame (Q) und König (K) 10. Ein Ass zählt 11, solange du damit nicht über 21 kommst, sonst 1. „7 / 17“ heißt: weiche Hand, mit der nächsten Karte kannst du dich nicht überkaufen.'],
     ['Setzen', 'Setz 10 bis 500 Chips. Sobald der Erste fertig ist, haben die anderen 15 Sekunden. Wer nicht setzt, ist diese Runde nicht dabei.'],
     ['Karten', 'Du bekommst zwei offene Karten, die Bank eine. Ihre zweite Karte zieht sie erst, wenn alle fertig sind.'],
     ['Ablauf', `${r.gleichzeitig ? 'Alle spielen gleichzeitig.' : 'Ihr seid reihum dran.'} Nach 20 Sekunden ohne Zug wird automatisch gehalten.`],

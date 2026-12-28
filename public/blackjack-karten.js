@@ -10,7 +10,7 @@ const BJKarten = (() => {
   };
   const farbe = (f) => (f === 'H' || f === 'R' ? ROT : SCHWARZ);
   const zeichen = (f, x, y, g, dreh) => `<g transform="translate(${x} ${y})${dreh ? ' rotate(180)' : ''} scale(${g / 100}) translate(-50 -50)">${FORM[f]}</g>`;
-  const eckwert = (c) => (c[1] === 'X' ? '10' : c[1]);
+  const eckwert = (c) => ({ X: '10', B: 'J', D: 'Q' }[c[1]] || c[1]); // J und Q wie auf den Kartenbildern
   const L = 128, M = 170, N = 212; // Spalten
   const AUGEN = {
     2: [[M, 130], [M, 470]], 3: [[M, 130], [M, 300], [M, 470]], 4: [[L, 150], [N, 150], [L, 450], [N, 450]], 5: [[L, 150], [N, 150], [M, 300], [L, 450], [N, 450]],
@@ -37,13 +37,18 @@ const BJKarten = (() => {
     if (k === 'A') mitte = zeichen(f, 170, 300, 190) + `<circle cx="170" cy="300" r="122" fill="none" stroke="${GOLD}" stroke-width="4"/><circle cx="170" cy="300" r="132" fill="none" stroke="${GOLD}" stroke-width="2"/>`;
     else if (AUGEN[k]) mitte = AUGEN[k].map(([x, y]) => zeichen(f, x, y, k < '7' ? 68 : 60, y > 300)).join('');
     else { const id = 'h' + c; mitte = `<rect x="86" y="62" width="168" height="476" rx="10" fill="#fbf3dd" stroke="${GOLD}" stroke-width="4"/><clipPath id="${id}"><rect x="88" y="64" width="164" height="236"/></clipPath><g clip-path="url(#${id})" fill="none">${figur(c)}</g><g transform="rotate(180 170 300)"><g clip-path="url(#${id})" fill="none">${figur(c)}</g></g><path d="M88 300h164" stroke="${GOLD}" stroke-width="4"/>`; }
-    return `<svg class="kb" viewBox="0 0 340 600" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="340" height="600" rx="30" fill="#fffdf6"/><rect x="5" y="5" width="330" height="590" rx="26" fill="none" stroke="#d8ccb0" stroke-width="4"/><g fill="${farbe(f)}" font-family="Bricolage,system-ui,sans-serif" font-weight="700" text-anchor="middle">${mitte}${ecke}<g transform="rotate(180 170 300)">${ecke}</g></g></svg>`;
+    return `<svg class="kb" viewBox="0 0 340 600" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="340" height="600" rx="30" fill="#fffdf6"/><rect x="5" y="5" width="330" height="590" rx="26" fill="none" stroke="#d8ccb0" stroke-width="4"/><g fill="${farbe(f)}" font-family="Bricolage,system-ui,sans-serif" font-weight="700" text-anchor="middle">${mitte}${ecke}<g transform="rotate(180 170 300)">${ecke}</g></g></svg>`;
   }
-  const RUECK = `<svg class="kb" viewBox="0 0 340 600" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><pattern id="bjr" width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="44" height="44" fill="#6d1119"/><path d="M22 0v44M0 22h44" stroke="#8f2029" stroke-width="10"/><circle cx="22" cy="22" r="6" fill="${GOLD}"/></pattern></defs><rect width="340" height="600" rx="30" fill="#fffdf6"/><rect x="18" y="18" width="304" height="564" rx="18" fill="url(#bjr)" stroke="${GOLD}" stroke-width="5"/><circle cx="170" cy="300" r="66" fill="#6d1119" stroke="${GOLD}" stroke-width="5"/><g fill="${GOLD}">${zeichen('P', 146, 278, 40)}${zeichen('H', 194, 278, 40)}${zeichen('R', 146, 324, 40)}${zeichen('K', 194, 324, 40)}</g></svg>`;
+  const RUECK = `<svg class="kb" viewBox="0 0 340 600" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><pattern id="bjr" width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="44" height="44" fill="#6d1119"/><path d="M22 0v44M0 22h44" stroke="#8f2029" stroke-width="10"/><circle cx="22" cy="22" r="6" fill="${GOLD}"/></pattern></defs><rect width="340" height="600" rx="30" fill="#fffdf6"/><rect x="18" y="18" width="304" height="564" rx="18" fill="url(#bjr)" stroke="${GOLD}" stroke-width="5"/><circle cx="170" cy="300" r="66" fill="#6d1119" stroke="${GOLD}" stroke-width="5"/><g fill="${GOLD}">${zeichen('P', 146, 278, 40)}${zeichen('H', 194, 278, 40)}${zeichen('R', 146, 324, 40)}${zeichen('K', 194, 324, 40)}</g></svg>`;
   let eigene = {};
+  const vorrat = []; // hält die vorgeladenen Bilder fest
   const speicher = {};
   const bild = (n) => `<img class="kb" src="img/blackjack/${eigene[n]}" alt="" draggable="false">`;
-  const bereit = fetch('img/blackjack/liste.json').then((r) => (r.ok ? r.json() : {})).then((l) => { eigene = l; }).catch(() => {});
+  const bereit = fetch('img/blackjack/liste.json').then((r) => (r.ok ? r.json() : {})).then((l) => {
+    eigene = l;
+    // Bilder schon mal laden, damit beim Austeilen keine Karte leer aufblitzt
+    setTimeout(() => { for (const n in l) { const b = new Image(); b.src = `img/blackjack/${l[n]}`; vorrat.push(b); } }, 300);
+  }).catch(() => {});
   return {
     bereit,
     /** Große Karte */

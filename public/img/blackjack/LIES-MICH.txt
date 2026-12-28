@@ -5,5 +5,5 @@ Dateinamen (alles klein geschrieben, Endung .webp, .png oder .jpg):
   genauso mit pik, herz und karo
   dazu rueckseite
 
-Seitenverhältnis wie bei den Watten-Karten: 340 zu 600 (zum Beispiel 680 x 1200 Pixel).
+Seitenverhältnis: 340 zu 640 (zum Beispiel 680 x 1280 Pixel).
 Fehlt ein Bild, zeigt die Seite dafür die gezeichnete Karte.

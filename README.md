@@ -135,7 +135,7 @@ Rundenwerte, der Abstand für Gestrichen und die Bummerl-Voreinstellung stehen o
 ## Blackjack anpassen
 
 - Regeln, Abrechnung und Tipp-Hilfe stehen in `public/blackjack-regeln.js`, Plätze, Chips und Rundenablauf in `blackjack/engine.js`, dort auch die Zeiten bei `ZEIT`.
-- Eigene Kartenbilder kommen nach `public/img/blackjack/`. Welche Dateinamen gelten, steht dort in `LIES-MICH.txt`. Was fehlt, zeichnet die Seite selbst.
+- Die Kartenbilder liegen in `public/img/blackjack/`. Welche Dateinamen gelten, steht dort in `LIES-MICH.txt`. Was fehlt, zeichnet die Seite selbst.
 - Der Tisch liegt als `public/img/casino-tisch.webp` (PC) und `casino-tisch-hoch.webp` (Handy), die Chips als `public/img/chips/<Wert>.webp`. 1, 5, 25 und 1000 sind noch unbenutzt und für ein späteres Spiel wie Poker da.
 - Wie mutig Bots setzen und wie oft sie sich irren, steht in `blackjack/bots.js` bei `CHARAKTERE`.
 - Vorteil der Bank nachmessen: `node blackjack/simulation.js 10000000`. Mit den Standardregeln müssen etwa 0,2 bis 0,7 % herauskommen.
