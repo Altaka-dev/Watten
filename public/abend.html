@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f14">
+<meta name="description" content="Spieleabend: mehrere Kartenspiele hintereinander, ein Gesamtsieger.">
+<meta property="og:site_name" content="Kartenrunde">
+<meta property="og:title" content="Spieleabend">
+<meta property="og:description" content="Mehrere Kartenspiele hintereinander, ein Gesamtsieger.">
+<title>Spieleabend</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%230c2a18'/><rect x='6' y='3.500' width='12' height='17' rx='2' fill='%23fdf6e3'/><path d='M12 16.500c-5-3.500-4.500-7.500-2-7.500 1.200 0 2 1.300 2 1.300s.8-1.300 2-1.300c2.500 0 3 4-2 7.500z' fill='%23c4161c'/></svg>">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/img/app-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kartenrunde">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="schwimmen.css">
+<link rel="stylesheet" href="start.css">
+<link rel="stylesheet" href="abend.css">
+</head>
+<body class="abend">
+<div class="ecke">
+  <button id="btn-person" type="button" aria-label="Konto"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.200"/><path d="M4 20.500c0-5 3.500-7.500 8-7.500s8 2.500 8 7.500z"/></svg></button>
+</div>
+<main id="home" class="screen">
+  <h1>Spieleabend</h1>
+  <p class="lead">Sucht euch die Spiele aus, spielt sie nacheinander, und am Ende gibt es einen Gesamtsieger.</p>
+  <div class="sheet">
+  <button id="btn-resume" class="btn primary wide" hidden></button>
+  <form id="form-home" autocomplete="off">
+    <div id="gast"><label for="in-name">Dein Name</label>
+    <input id="in-name" maxlength="16" required placeholder="Zum Beispiel Vroni">
+    <button type="button" id="btn-login" class="btn quiet">Mit PIN anmelden, damit deine Statistik zählt</button></div>
+    <p id="angemeldet" hidden>Du spielst als <strong id="home-name"></strong></p>
+    <button type="submit" id="btn-create" class="btn primary wide" value="create">Neuen Spieleabend aufmachen</button>
+    <div class="or">oder bei einem Spieleabend mitmachen</div>
+    <label for="in-code">Einladungscode</label>
+    <div class="row"><input id="in-code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" spellcheck="false">
+    <button type="submit" id="btn-join" class="btn" value="join">Beitreten</button></div>
+  </form>
+  <p id="home-msg" class="msg" role="alert"></p>
+  <a class="btn quiet anderes" href="/">Zur Startseite</a>
+  </div>
+</main>
+
+<main id="lobby" class="aschirm" hidden>
+  <section class="lcol">
+    <h2>Euer Spieleabend</h2>
+    <div class="codebox"><span>Einladungscode</span><strong id="lobby-code"></strong>
+      <button id="btn-copy" class="btn">Einladungslink kopieren</button></div>
+    <div id="plaetze" class="plaetze" role="group" aria-label="Plätze"></div>
+    <button id="btn-bot" class="btn">Bot dazusetzen</button>
+    <p id="partner" class="hint"></p>
+  </section>
+  <section class="lcol breit">
+    <h2 id="wahl-titel">Was wollt ihr spielen?</h2>
+    <div id="spielwahl" class="spielwahl" role="group" aria-labelledby="wahl-titel"></div>
+    <div id="schalter" class="aschalter"></div>
+    <p id="ablauf" class="ablauf"></p>
+    <button id="btn-start" class="btn primary wide">Spieleabend starten</button>
+    <p id="lobby-msg" class="msg" role="status"></p>
+    <button id="btn-leave" class="btn quiet">Tisch verlassen</button>
+  </section>
+</main>
+
+<main id="stand" class="aschirm" hidden>
+  <section class="lcol breit">
+    <div id="sieger" class="asieger"></div>
+    <h2 id="stand-titel"></h2>
+    <div class="tafel"><table id="tabelle"></table></div>
+    <p class="hint">Der Erste bekommt 3 Punkte, der Zweite 2, der Dritte 1, der Letzte keinen. Beim Watten bekommen beide aus dem Siegerteam 3.</p>
+  </section>
+  <section class="lcol" id="naechstes"></section>
+</main>
+
+<div id="toast" role="status"></div>
+<div id="offline" hidden>Verbindung unterbrochen. Ich verbinde dich wieder …</div>
+<dialog id="dlg-claim"></dialog>
+<dialog id="dlg-avatar"><h2>Wähl deine Figur</h2><div id="figuren"></div><form method="dialog"><button class="btn primary wide">Fertig</button></form></dialog>
+<dialog id="dlg-login"><h2>Name und PIN</h2>
+  <p>Mit der PIN gehört der Name dir, und deine Statistik zählt auf jedem Gerät. Auf diesem Gerät brauchst du sie nur einmal.</p>
+  <form id="form-login" class="konto">
+    <label for="lg-name">Name</label><input id="lg-name" maxlength="16" required autocomplete="username">
+    <label for="lg-pin">PIN, vier Ziffern</label><input id="lg-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern" aria-describedby="lg-hint">
+    <p id="lg-hint" class="small">Nimm nicht die PIN von deiner Bankkarte oder deinem Handy.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn primary wide" value="anmelden">Anmelden</button>
+    <button type="submit" class="btn wide" value="neu">Zum ersten Mal hier: Name neu anlegen</button>
+    <button type="button" class="btn quiet zu">Abbrechen</button>
+  </form>
+</dialog>
+<dialog id="dlg-konto"><h2>Dein Konto</h2>
+  <p>Du spielst als <strong id="konto-name"></strong>. Das gilt für alle Spiele.</p>
+    <form id="form-name" class="konto">
+    <label for="kt-name">Name</label><div class="row"><input id="kt-name" maxlength="16" required autocomplete="off"><button type="submit" class="btn">Ändern</button></div>
+    <p class="kmsg" role="alert"></p>
+  </form>
+  <details><summary>PIN ändern</summary><form id="form-pin" class="konto">
+    <label for="kt-alt">Alte PIN</label><input id="kt-alt" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern">
+    <label for="kt-neu">Neue PIN</label><input id="kt-neu" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password" title="Vier Ziffern">
+    <p class="small">Deine anderen Geräte müssen sich danach neu anmelden.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn">PIN ändern</button>
+  </form></details>
+  <div class="stack"><button id="btn-abmelden" class="btn">Auf diesem Gerät abmelden</button><button type="button" class="btn quiet zu">Schließen</button></div>
+</dialog>
+<template id="bild-watten"><span class="bild"><span class="karten" data-karten="S7 HK E7" aria-hidden="true"></span><img class="name" src="img/start-name-watten.webp" alt="Watten" width="354" height="129"></span></template>
+<template id="bild-schwimmen"><span class="bild"><span class="karten" data-karten="HX HA HO" aria-hidden="true"></span><img class="welle" src="img/start-welle.webp" alt="" width="344" height="70"><img class="name" src="img/start-name-schwimmen.webp" alt="Schwimmen" width="368" height="127"></span></template>
+<template id="bild-stiche"><span class="bild"><span class="karten eigen" data-karten="R13 Z2 Y12" aria-hidden="true"></span><img class="hut" src="img/start-hut.webp" alt="" width="196" height="126"><img class="uhr" src="img/start-sanduhr.webp" alt="" width="72" height="88"><img class="name" src="img/start-name-wizard.webp" alt="" width="257" height="82"></span></template>
+<script src="zeichen.js"></script>
+<script src="cards.js"></script>
+<script src="stiche-regeln.js"></script>
+<script src="stiche-karten.js"></script>
+<script src="figuren.js"></script>
+<script src="stiche-figuren.js"></script>
+<script src="abend-regeln.js"></script>
+<script src="klang.js" data-musik="entspannt"></script>
+<script src="gemeinsam.js"></script>
+<script src="konto.js"></script>
+<script src="abend.js"></script>
+</body>
+</html>

@@ -23,10 +23,10 @@ const ROOM_TTL = 2 * 3600_000;    // leere Räume nach 2 Stunden aus dem Arbeits
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
 };
 
-const SEITEN = { '/': '/start.html', '/watten': '/index.html', '/schwimmen': '/schwimmen.html', '/stiche': '/stiche.html' };
+const SEITEN = { '/': '/start.html', '/watten': '/index.html', '/schwimmen': '/schwimmen.html', '/stiche': '/stiche.html', '/schafkopf': '/schafkopf.html', '/abend': '/abend.html' };
 
 /** Welche eigenen Kartenbilder liegen schon im Ordner? Für die andern zeigt der Browser den Platzhalter. */
 function kartenbilder(res) {
@@ -56,7 +56,7 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(file);
     res.writeHead(200, {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.woff2' ? 'public, max-age=31536000' : ext === '.webp' || ext === '.mp3' || ext === '.wav' ? 'public, max-age=86400' : 'no-cache',
+      'Cache-Control': ext === '.woff2' ? 'public, max-age=31536000' : ext === '.webp' || ext === '.png' || ext === '.mp3' || ext === '.wav' ? 'public, max-age=86400' : 'no-cache',
       'X-Content-Type-Options': 'nosniff',
     });
     res.end(data);
@@ -100,6 +100,7 @@ class Room {
     this.absprache = [null, null];         // je Team, wer den laufenden Stich machen soll: { stich, mach }
     this.ask = null;                       // Frage an den Partner beim Bieten: { from, to, answer, bid }
     this.claims = new Map();               // Wiederbeitritt von einem neuen Gerät
+    this.abend = null;                     // Teil eines Spieleabends? Siehe abend/raum.js
     this.emptySince = Date.now();
     rooms.set(this.code, this);
   }
@@ -108,7 +109,7 @@ class Room {
 
   toJSON() {
     return {
-      code: this.code, host: this.host, bummerl: this.bummerl, rules: this.rules, votes: [...this.votes], game: this.game && this.game.toJSON(),
+      code: this.code, host: this.host, bummerl: this.bummerl, rules: this.rules, votes: [...this.votes], game: this.game && this.game.toJSON(), abend: this.abend || undefined,
       seats: this.seats.map((s) => s && { name: s.name, uid: s.uid, token: s.token, bot: s.bot, avatar: s.avatar, memo: s.memo, intel: s.intel }),
     };
   }
@@ -147,6 +148,7 @@ class Room {
     }
     send(ws, { type: 'joined', code: this.code, token: p.token });
     if (wasAway) { this.notice('back', p.name, ws); this.watch(); }
+    if (this.abend && !this.game) setImmediate(() => Abend.abendLos(this));
   }
 
   sendAll(msg, except) { for (const s of this.seats) if (s && s.ws && s.ws !== except) send(s.ws, msg); }
@@ -306,7 +308,7 @@ class Room {
       return this.scheduleBots();
     }
     const same = this.seats.findIndex((s) => s && s.name.toLowerCase() === name.toLowerCase());
-    if (!this.game) {
+    if (!this.game && !this.abend) {
       if (same >= 0) {
         if (this.seats[same].ws || this.seats[same].bot) throw new UserError('Diesen Namen hat hier schon jemand.');
         this.seats[same].token = this.rotate(this.seats[same].token);
@@ -373,7 +375,7 @@ class Room {
     const p = this.seats[seat];
     p.ws = null;
     if (this.game) this.startAway(p);
-    else p.dropTimer = setTimeout(() => this.remove(seat, p), LOBBY_GRACE);
+    else if (!this.abend) p.dropTimer = setTimeout(() => this.remove(seat, p), LOBBY_GRACE);
     if (!this.seats.some((s) => s && s.ws)) this.emptySince = Date.now();
     this.broadcast();
     this.scheduleBots();
@@ -397,8 +399,7 @@ class Room {
     if (seat < 0) return;
     const p = this.seats[seat];
     p.ws = null;
-    if (!this.game) this.remove(seat, p);
-    else { this.startAway(p); this.broadcast(); this.scheduleBots(); }
+    if (!this.game) { if (!this.abend) this.remove(seat, p); } else { this.startAway(p); this.broadcast(); this.scheduleBots(); }
     if (!this.seats.some((s) => s && s.ws)) this.emptySince = Date.now();
   }
 
@@ -415,9 +416,11 @@ class Room {
     const seat = this.seatOf(ws);
     if (seat < 0 || this.seats[seat].token !== this.host) throw new UserError('Nur der Gastgeber kann starten.');
     if (!this.seats.every((s) => s && (s.bot || s.ws))) throw new UserError('Es sind noch nicht alle Plätze besetzt.');
-    this.game = new Game({ players: this.size, bummerl: this.bummerl, rules: this.rules });
+    this.anfangen();
     this.afterAction();
   }
+
+  anfangen() { this.game = new Game({ players: this.size, bummerl: this.bummerl, rules: this.rules }); }
 
   /** Revanche: gleiche Leute, gleiche Plätze. Startet, wenn alle zugestimmt haben; Bots sind immer dabei. */
   rematch(ws) {
@@ -430,6 +433,7 @@ class Room {
     if (!this.game || this.game.phase !== 'gameOver' || !this.votes.size) return false;
     if (!this.seats.every((s, i) => isBot(s) || this.votes.has(i))) return false;
     this.votes.clear();
+    if (this.abend) { Abend.zurueck(this); return true; }
     this.game = new Game({ players: this.size, bummerl: this.bummerl, rules: this.rules, dealer: (this.game.dealer + 1) % this.size });
     this.afterAction();
     return true;
@@ -455,6 +459,7 @@ class Room {
   toLobby(ws) {
     const seat = this.seatOf(ws);
     if (!this.game || seat < 0) return;
+    if (this.abend) { if (this.game.phase === 'gameOver' && this.isHost(ws)) Abend.zurueck(this); return; }
     const ok = this.game.phase === 'gameOver' || (this.game.phase === 'gameEnd' && this.seats[seat].token === this.host);
     if (!ok) return;
     clearTimeout(this.timer);
@@ -485,6 +490,7 @@ class Room {
     if (this.ask && this.game.bid !== this.ask.bid) this.ask = null;
     if (this.frage && (this.frage.stich !== this.stichNr() || this.liegt(this.frage.to))) this.frage = null;
     this.count(events);
+    Abend.werten(this);
     this.updateIntel(events);
     this.broadcast(events);
     this.scheduleBots(events);
@@ -707,6 +713,7 @@ class Room {
         frage: this.frage && { from: this.frage.from, to: this.frage.to },
         idle: this.idle.filter((k) => this.seats[k].ws && !this.seats[k].standin),
         game: this.game ? this.game.view(i) : null,
+        abend: Abend.sicht(this),
         events,
       });
     });
@@ -716,6 +723,7 @@ class Room {
     clearTimeout(this.timer);
     clearTimeout(this.botTimer);
     clearTimeout(this.idleTimer);
+    clearTimeout(this.abendUhr);
     this.seats.forEach((s) => { if (s) for (const t of [s.dropTimer, s.awayTimer, s.signTimer]) clearTimeout(t); });
     rooms.delete(this.code);
   }
@@ -726,10 +734,16 @@ class Room {
 function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
 /** Tische für Schwimmen: gleiche Plätze, Anmeldung und Wiederverbinden wie bei Watten, eigener Spielablauf. */
-const SchwimmRaum = require('./schwimmen/raum')({ Room, UserError, Store, send, isBot, BOT_TAKEOVER });
+/** Spieleabend: mehrere Spiele hintereinander mit gemeinsamer Wertung. Wird unten gefüllt, weil er alle Tische braucht. */
+const Abend = {};
+const SchwimmRaum = require('./schwimmen/raum')({ Room, UserError, Store, send, isBot, BOT_TAKEOVER, Abend });
 /** Tische für das Stich-Ansage-Spiel, bauen auf denen für Schwimmen auf */
-const StichRaum = require('./stiche/raum')({ SchwimmRaum, UserError, Store, isBot, BOT_TAKEOVER });
-const RAEUME = { watten: Room, schwimmen: SchwimmRaum, stiche: StichRaum };
+const StichRaum = require('./stiche/raum')({ SchwimmRaum, UserError, Store, isBot, BOT_TAKEOVER, Abend });
+/** Tische für Schafkopf, immer zu viert */
+const SchafkopfRaum = require('./schafkopf/raum')({ StichRaum, UserError, Store, isBot, BOT_TAKEOVER });
+const RAEUME = { watten: Room, schwimmen: SchwimmRaum, stiche: StichRaum, schafkopf: SchafkopfRaum };
+Object.assign(Abend, require('./abend/raum')({ SchwimmRaum, UserError, Store, send, RAEUME }));
+RAEUME.abend = Abend.AbendRaum;
 /** Welches Spiel wollte der Browser? Ältere und Watten-Seiten schicken nichts mit. */
 const spielVon = (m) => (Object.hasOwn(RAEUME, m.spiel) ? m.spiel : 'watten');
 const spielIn = (room) => room.spiel || 'watten';
@@ -741,7 +755,7 @@ async function findRoom(ws, input) {
   let room = rooms.get(code);
   if (!room && /^[A-Z]{5}$/.test(code)) {
     if (!loading.has(code)) {
-      loading.set(code, Store.loadRoom(code).then((d) => rooms.get(code) || (d && d.game ? (RAEUME[d.spiel] || Room).restore(d) : null)).finally(() => loading.delete(code)));
+      loading.set(code, Store.loadRoom(code).then((d) => rooms.get(code) || (d && d.game ? Object.assign((RAEUME[d.spiel] || Room).restore(d), { abend: d.abend || null }) : null)).finally(() => loading.delete(code)));
     }
     try { room = await loading.get(code); } catch (e) {
       console.error('Partie nicht ladbar:', e.message);
@@ -818,7 +832,7 @@ async function tischName(ws, input) {
 async function statistik(ws, spiel) {
   const leute = ws.room ? ws.room.seats.filter((s) => s && !s.bot) : ws.user ? [{ uid: ws.user.id, name: ws.user.name }] : [];
   if (spiel !== 'watten') {
-    const list = await (spiel === 'stiche' ? Store.sticheStats : Store.schwimmenStats)(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
+    const list = await (spiel === 'stiche' ? Store.sticheStats : spiel === 'schafkopf' ? Store.schafkopfStats : Store.schwimmenStats)(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
     return send(ws, { type: 'stats', durable: Store.durable, list, gaeste: leute.filter((s) => !s.uid).map((s) => s.name), konto: !!ws.user });
   }
   const list = await Store.stats(leute.filter((s) => s.uid).map((s) => ({ id: s.uid, name: s.name })));
@@ -850,12 +864,19 @@ async function handle(ws, m) {
       if (ws.room) ws.room.leave(ws);
       return r.join(ws, name, m.avatar);
     }
-    case 'resume': { const r = await findRoom(ws, m.code); return ws.readyState === 1 ? r.resume(ws, String(m.token)) : undefined; }
+    case 'resume': {
+      const r = await findRoom(ws, m.code);
+      if (ws.readyState !== 1) return;
+      // Der Spieleabend ist inzwischen beim nächsten Spiel: Der Browser braucht die andere Seite
+      if (m.spiel && m.spiel !== spielIn(r) && r.seats.some((s) => s && s.token === m.token)) return send(ws, { type: 'wechsel', spiel: spielIn(r), code: r.code, token: m.token });
+      return r.resume(ws, String(m.token));
+    }
     case 'cancelClaim': return dropClaim(ws);
     case 'konto': return konto(ws, m);
     case 'stats': return statistik(ws, spielVon(m));
   }
   if (!room) return;
+  if (room.abend && !room.game && !['leave', 'claim'].includes(m.type)) return; // gleich geht es los, einzustellen gibt es nichts
   if (ACTIVE.includes(m.type)) room.comeBack(ws);
   switch (m.type) {
     case 'seat': return room.moveTo(ws, m.seat);
@@ -875,6 +896,9 @@ async function handle(ws, m) {
     case 'size': return room.setSize(ws, m.n);
     case 'bummerl': return room.setBummerl(ws, m.n);
     case 'rules': return room.setRules(ws, m.rules);
+    case 'wahl': return room.setWahl?.(ws, m.wahl);
+    case 'figur': return room.setFigur?.(ws, m.id);
+    case 'schluss': return room.schluss?.(ws);
     case 'claim': return room.answerClaim(room.seatOf(ws), m.id, m.ok === true);
     case 'leave': return room.leave(ws);
   }

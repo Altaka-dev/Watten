@@ -4,17 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0f14">
-<meta name="description" content="Watten, Schwimmen und mehr: Kartenspiele online mit Freunden.">
+<meta name="description" content="Watten, Schwimmen, Schafkopf und mehr: Kartenspiele online mit Freunden.">
 <meta property="og:site_name" content="Kartenrunde">
 <meta property="og:title" content="Kartenrunde">
 <meta property="og:description" content="Kartenspiele online mit Freunden.">
 <title>Kartenrunde</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%230c2a18'/><rect x='6' y='3.500' width='12' height='17' rx='2' fill='%23fdf6e3'/><path d='M12 16.500c-5-3.500-4.500-7.500-2-7.500 1.200 0 2 1.300 2 1.300s.8-1.300 2-1.300c2.500 0 3 4-2 7.500z' fill='%23c4161c'/></svg>">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/img/app-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kartenrunde">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="start.css">
 <script>
 // Wer mitten in einer Partie neu lädt, landet gleich wieder am Tisch
-for (const spiel of ['watten', 'schwimmen', 'stiche']) { try { if (sessionStorage.getItem(spiel)) { location.replace('/' + spiel); break; } } catch { /* privat */ } }
+for (const spiel of ['watten', 'schwimmen', 'stiche', 'schafkopf', 'abend']) { try { if (sessionStorage.getItem(spiel)) { location.replace('/' + spiel); break; } } catch { /* privat */ } }
 </script>
 </head>
 <body class="start">
@@ -37,8 +43,15 @@ for (const spiel of ['watten', 'schwimmen', 'stiche']) { try { if (sessionStorag
       <span class="bild"><span class="karten eigen" data-karten="R13 Z2 Y12" aria-hidden="true"></span><img class="hut" src="img/start-hut.webp" alt="" width="196" height="126"><img class="uhr" src="img/start-sanduhr.webp" alt="" width="72" height="88"><img class="name" src="img/start-name-wizard.webp" alt="" width="257" height="82"></span>
       <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
     </a>
+    <a class="kachel k-schafkopf" href="/schafkopf">
+      <span class="bild"><span class="karten" data-karten="GO EO EU" aria-hidden="true"></span><strong class="name">Schafkopf</strong></span>
+      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+    </a>
   </div>
-  <p class="planung"><span aria-hidden="true">+</span>Weitere Spiele<br>in Planung …</p>
+  <div class="unten">
+    <a class="abendlink" href="/abend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0zM7 5H3.500c0 3.500 1.500 5 4 5M17 5h3.500c0 3.500-1.500 5-4 5M12 13v4M8 21h8M9.500 21c0-2 1-4 2.500-4s2.500 2 2.500 4"/></svg><span><strong>Spieleabend</strong>Mehrere Spiele, ein Gesamtsieger</span></a>
+    <p class="planung"><span aria-hidden="true">+</span>Weitere Spiele<br>in Planung …</p>
+  </div>
 </main>
 <div id="toast" role="status"></div>
 <dialog id="dlg-login"><h2>Name und PIN</h2>
@@ -72,12 +85,21 @@ for (const spiel of ['watten', 'schwimmen', 'stiche']) { try { if (sessionStorag
   <label for="vol">Geräusche</label>
   <div class="row volrow"><input type="range" id="vol" min="0" max="100"><button id="btn-mute" type="button" class="btn"></button></div>
   <div class="stack"><button id="btn-safe" type="button" class="btn" aria-describedby="safe-note"></button><p id="safe-note" class="small note">Mit Vertippschutz hebt der erste Tipp die Karte an, erst der zweite spielt sie.</p></div>
+  <div class="stack"><button id="btn-app" type="button" class="btn">Als App aufs Handy</button></div>
   <form method="dialog"><button class="btn primary wide">Fertig</button></form>
+</dialog>
+<dialog id="dlg-app"><h2>Als App aufs Handy</h2>
+  <img src="img/app-192.png" alt="" width="96" height="96" class="appbild">
+  <p><b>iPhone:</b> Seite in Safari öffnen, unten auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
+  <p><b>Android:</b> Seite in Chrome öffnen, oben auf die drei Punkte tippen, dann „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p>
+  <p class="small">Beim ersten Öffnen über das Symbol meldest du dich vielleicht noch einmal mit deiner PIN an.</p>
+  <form method="dialog"><button class="btn primary wide">Alles klar</button></form>
 </dialog>
 <script src="cards.js"></script>
 <script src="stiche-regeln.js"></script>
 <script src="stiche-karten.js"></script>
 <script src="klang.js"></script>
+<script src="konto.js"></script>
 <script src="start.js"></script>
 </body>
 </html>

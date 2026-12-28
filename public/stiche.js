@@ -38,7 +38,7 @@ function connect(first) {
   sock.onopen = () => {
     retry = 0; lastPong = Date.now();
     $('offline').hidden = true;
-    if (session && !outbox.some((m) => ['create', 'join', 'resume'].includes(m.type))) outbox.unshift({ type: 'resume', code: session.code, token: session.token });
+    if (session && !outbox.some((m) => ['create', 'join', 'resume'].includes(m.type))) outbox.unshift({ type: 'resume', spiel: 'stiche', code: session.code, token: session.token });
     if (konto) outbox.unshift({ type: 'hallo', key: konto.key });
     flush();
   };
@@ -72,9 +72,10 @@ document.addEventListener('visibilitychange', wake);
 window.addEventListener('online', wake);
 
 function receive(m) {
+  if (Abend.weiche(m)) return;
   switch (m.type) {
     case 'joined': closeDialogs(); remember({ code: m.code, token: m.token, name: (konto && konto.name) || $('in-name').value.trim() || (session || saved || {}).name }); queue.length = 0; state = null; break;
-    case 'state': queue.push(m); pump(); break;
+    case 'state': Abend.zeig(m); queue.push(m); pump(); break;
     case 'notice': notice(m); break;
     case 'nudge':
       Klang.play('stups', true); toast('Du bist dran!', 2500);
@@ -190,7 +191,7 @@ document.querySelectorAll('dialog .zu').forEach((b) => { b.onclick = () => b.clo
 renderKonto();
 
 
-$('btn-resume').onclick = () => { homeMsg('Verbinde …'); session = saved; connect({ type: 'resume', code: saved.code, token: saved.token }); };
+$('btn-resume').onclick = () => { homeMsg('Verbinde …'); session = saved; connect({ type: 'resume', spiel: 'stiche', code: saved.code, token: saved.token }); };
 if (session) connect();
 else if (saved && saved.token && (!urlCode || urlCode === saved.code)) { $('btn-resume').hidden = false; $('btn-resume').textContent = `Am Tisch ${saved.code} weiterspielen`; }
 
@@ -333,10 +334,11 @@ let safeTap = !!store.get('localStorage', 'watten-vertippschutz');
 
 function renderAll(events = []) {
   if (!state) return;
+  if (Abend.zeig(state)) return; // Spieleabend: gleich geht es los
   renderClaims();
   if (!state.game) { document.title = R.NAME; for (const d of ['dlg-runde', 'dlg-verlauf']) if ($(d).open) $(d).close(); show('lobby'); renderLobby(); return; }
   show('tisch'); WKarten.laden();
-  renderInfo(); renderSitze(); renderKnoepfe(); renderHand(events); renderMitte(events); masse(); renderZettel(); renderRunde();
+  renderInfo(); renderSitze(); renderKnoepfe(); renderHand(events); renderMitte(events); masse(); renderZettel(); renderLetzter(); renderRunde();
   document.title = ichDran() ? `Du bist dran! ${R.NAME}` : R.NAME;
 }
 /** Wartet das Spiel gerade auf mich? */
@@ -479,6 +481,12 @@ function renderMitte(events = []) {
   }));
 }
 
+/** Der letzte Stich zum Nachschauen, solange die Runde läuft. */
+function renderLetzter() {
+  const l = state.game.letzter;
+  Letzter.zeig(document.querySelector('.tools2'), 'tool', l && l.stich.map((x) => ({ html: WKarten.html(x.karte), name: x.seat === state.seat ? 'Du' : nm(x.seat), sieg: x.seat === l.seat })), l && `${l.seat === state.seat ? 'Du hast' : `${nm(l.seat)} hat`} ihn gemacht.`);
+}
+
 /* ---------- Punktetabelle und Verlauf ---------- */
 const mitVorzeichen = (p) => (p > 0 ? `+${p}` : String(p).replace('-', '−'));
 const minus = (p) => String(p).replace('-', '−');
@@ -499,7 +507,8 @@ function renderRunde() {
   t.append(h, b);
   const row = el('div', 'btns'), kn = (x, c, fn) => { const q = el('button', 'btn ' + c, x); q.onclick = fn; row.append(q); return q; };
   d.replaceChildren(kopf, t);
-  if (over) {
+  if (over && state.abend) { Abend.ende(state, d, kn, send, lock); kn('Verlauf', '', openVerlauf); }
+  else if (over) {
     const yes = state.votes.includes(me), fehlt = state.players.filter((p, i) => !p.bot && !p.standin && !state.votes.includes(i)).map((p) => p.name);
     kn(yes ? `Warte auf ${liste(fehlt)}` : 'Revanche', 'primary', () => { lock(); send({ type: 'rematch' }); }).disabled = yes;
     if (!yes && state.votes.length) d.append(el('p', 'tally', `${liste(state.votes.map((i) => nm(i)))} ${state.votes.length > 1 ? 'wollen' : 'will'} eine Revanche.`));

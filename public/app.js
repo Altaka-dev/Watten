@@ -37,7 +37,7 @@ function connect(first) {
   sock.onopen = () => {
     retry = 0; lastPong = Date.now();
     $('offline').hidden = true;
-    if (session && !outbox.some((m) => ['create', 'join', 'resume'].includes(m.type))) outbox.unshift({ type: 'resume', code: session.code, token: session.token });
+    if (session && !outbox.some((m) => ['create', 'join', 'resume'].includes(m.type))) outbox.unshift({ type: 'resume', spiel: 'watten', code: session.code, token: session.token });
     if (konto) outbox.unshift({ type: 'hallo', key: konto.key });
     flush();
   };
@@ -71,9 +71,10 @@ document.addEventListener('visibilitychange', wake);
 window.addEventListener('online', wake);
 
 function receive(m) {
+  if (Abend.weiche(m)) return;
   switch (m.type) {
     case 'joined': closeDialogs(); remember({ code: m.code, token: m.token, name: (konto && konto.name) || $('in-name').value.trim() || (session || saved || {}).name }); queue.length = 0; state = null; break;
-    case 'state': queue.push(m); pump(); break;
+    case 'state': Abend.zeig(m); queue.push(m); pump(); break;
     case 'notice': notice(m); break;
     case 'nudge':
       Klang.play('stups', true); toast('Du bist dran!', 2500);
@@ -190,7 +191,7 @@ $('btn-meine').onclick = async () => { try { const m = await frage({ type: 'stat
 document.querySelectorAll('dialog .zu').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 renderKonto();
 
-$('btn-resume').onclick = () => { homeMsg('Verbinde …'); session = saved; connect({ type: 'resume', code: saved.code, token: saved.token }); };
+$('btn-resume').onclick = () => { homeMsg('Verbinde …'); session = saved; connect({ type: 'resume', spiel: 'watten', code: saved.code, token: saved.token }); };
 if (session) connect();
 else if (saved && saved.token && (!urlCode || urlCode === saved.code)) { $('btn-resume').hidden = false; $('btn-resume').textContent = `Am Tisch ${saved.code} weiterspielen`; }
 
@@ -381,10 +382,11 @@ function sortHand(hand, g) {
 
 function renderAll(events = []) {
   if (!state) return;
+  if (Abend.zeig(state)) return; // Spieleabend: gleich geht es los
   renderClaims();
   if (!state.game) { document.title = 'Watten'; closeRound(); show('lobby'); renderLobby(); return; }
   show('game');
-  renderScore(); renderAnsage(); renderSeats(); renderCenter(); renderHand(events); renderPanel(); renderRound();
+  renderScore(); renderAnsage(); renderSeats(); renderCenter(); renderHand(events); renderPanel(); renderLetzter(); renderRound();
   const g = state.game;
   document.title = myMove(g) ? 'Du bist dran! Watten' : 'Watten';
 }
@@ -818,6 +820,11 @@ function renderPanel() {
 
 const kritListe = (cs) => cs.map((c) => KRIT[c]).join(', ').replace(/, ([^,]+)$/, ' und $1');
 function closeRound() { if ($('dlg-round').open) $('dlg-round').close(); }
+/** Der letzte Stich zum Nachschauen, solange die Runde läuft. */
+function renderLetzter() {
+  const l = state.game.letzter;
+  Letzter.zeig(document.querySelector('.table'), 'tool', l && l.stich.map((x) => ({ html: Cards.svg(x.card), name: x.seat === state.seat ? 'Du' : nm(x.seat), sieg: x.seat === l.seat })), l && `${l.seat === state.seat ? 'Du hast' : `${nm(l.seat)} hat`} ihn gemacht.`);
+}
 function renderRound() {
   const g = state.game, d = $('dlg-round');
   if (!['roundEnd', 'gameEnd', 'gameOver'].includes(g.phase)) { closeRound(); return; }
@@ -839,7 +846,8 @@ function renderRound() {
   if (part || (over && g.bummerlTarget !== 1)) d.append(el('p', 'tally', `${duo ? 'Wir haben' : 'Du hast'} ${bummerl(g.bummerl[me])}, ${them()} ${bummerl(g.bummerl[1 - me])}.`));
   const row = el('div', 'btns');
   const b = (t, c, fn) => { const x = el('button', 'btn ' + c, t); x.onclick = fn; row.append(x); return x; };
-  if (over) {
+  if (over && state.abend) Abend.ende(state, d, b, send, lock);
+  else if (over) {
     const yes = state.votes.includes(state.seat);
     const missing = state.players.filter((p, i) => !p.bot && !p.standin && !state.votes.includes(i)).map((p) => p.name);
     b(yes ? `Warte auf ${missing.join(' und ')}` : 'Revanche', 'primary', () => { lock(); send({ type: 'rematch' }); }).disabled = yes;
@@ -848,7 +856,7 @@ function renderRound() {
   } else {
     const done = g.ready.includes(state.seat);
     b(done ? `Warte auf ${them()} (${g.ready.length} von ${g.n})` : part ? 'Nächste Partie' : 'Nächste Runde', 'primary', () => act({ type: 'ready' })).disabled = done;
-    if (part && state.host) b('Spiel beenden, zurück zum Tisch', '', () => { lock(); send({ type: 'toLobby' }); });
+    if (part && state.host && !state.abend) b('Spiel beenden, zurück zum Tisch', '', () => { lock(); send({ type: 'toLobby' }); });
   }
   d.append(row);
   if (!d.open && won) Klang.play('punkte');

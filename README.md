@@ -32,7 +32,7 @@ Einer öffnet die Adresse, macht einen Tisch auf und schickt den Einladungslink 
 
 ## Mehrere Spiele, eine Adresse
 
-Auf der Startseite wählt man **Watten**, **Schwimmen** oder das **Stich-Ansage-Spiel**. Name, PIN und Figur gelten für alle, die Statistik ist getrennt. Einladungslinks führen immer gleich zum richtigen Spiel. Bei Schwimmen spielen zwei bis acht Leute. Leere Plätze am Tisch fallen beim Start einfach weg, oder der Gastgeber setzt Bots dazu.
+Auf der Startseite wählt man **Watten**, **Schwimmen**, das **Stich-Ansage-Spiel** oder **Schafkopf**. Name, PIN und Figur gelten für alle, die Statistik ist getrennt. Einladungslinks führen immer gleich zum richtigen Spiel. Bei Schwimmen spielen zwei bis acht Leute. Leere Plätze am Tisch fallen beim Start einfach weg, oder der Gastgeber setzt Bots dazu.
 
 ## Gut zu wissen
 
@@ -113,7 +113,21 @@ Rundenwerte, der Abstand für Gestrichen und die Bummerl-Voreinstellung stehen o
 
 ## Musik und Bilder austauschen
 
-- Musik und Sprüche liegen in `public/ton/`: `wizard-1.mp3` und `wizard-2.mp3` (Wizard, im Wechsel), `entspannt.mp3` (Watten und Schwimmen), `zauberer.mp3` (bei jedem Zauberer). Zum Austauschen eine MP3 mit demselben Namen hineinlegen.
+- Musik und Sprüche liegen in `public/ton/`: `wizard-1.mp3` und `wizard-2.mp3` (Wizard, im Wechsel), `entspannt.mp3` (Watten, Schwimmen und Schafkopf), `zauberer.mp3` und `narr.mp3` (bei jedem Zauberer und jedem Narren). Zum Austauschen eine MP3 mit demselben Namen hineinlegen.
 - Karten- und Chipgeräusche liegen in `public/ton/karten/` (aus „Casino Audio“ von Kenney, kenney.nl, frei nutzbar, CC0).
 - Die Startseite „Kartenrunde“ nutzt die Bilder `public/img/start-….webp`, die Karten in den Kacheln sind die echten Spielkarten.
 - Die 40 runden Figuren für Wizard stehen in `public/img/stiche-figuren.webp`, ihre Namen in `public/stiche-regeln.js`.
+
+## Spieleabend, letzter Stich und App-Symbol
+
+- Der Spieleabend steht in `abend/raum.js` (Server), `public/abend.*` (Seite) und `public/abend-regeln.js` (Spiele, Auswahl, Punkte). Der Erste bekommt 3 Punkte, der Zweite 2, der Dritte 1, der Letzte keinen.
+- `public/gemeinsam.js` gehört zu allen drei Spielen: Wechsel zwischen den Spielen und das Fenster „Letzter Stich“.
+- Das App-Symbol liegt in `public/img/app-….png`, Name und Farben der App in `public/app.webmanifest`.
+
+## Schafkopf anpassen
+
+- Alle Regeln stehen in `public/schafkopf-regeln.js`: Spielarten bei `ARTEN`, Einstellungen bei `SCHALTER`, dazu Bedienen, gerufene Sau und Abrechnung. Der Ablauf steht in `schafkopf/engine.js`, dort auch die Wartezeiten bei `ZEIT`.
+- Neue Spielarten wie Farbwenz oder Geier kommen als weitere Zeile zu `ARTEN` dazu.
+- Wie mutig Bots ansagen, steht in `schafkopf/bots.js` bei `P`: kleinere Zahlen, mutigere Bots.
+- `schafkopf/kontrolle.js` ist eine zweite, unabhängige Regelprüfung. Sie wird nur von den Tests benutzt und vergleicht 10.000 Zufallsspiele.
+- `test/schafkopf-pruefblatt.test.js` rechnet die 20 Situationen vom Prüfblatt nach.

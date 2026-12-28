@@ -1,0 +1,39 @@
+/* Spieleabend: Lobby mit Spielauswahl und Zwischenstand. Knöpfe, Dialoge, Plätze und Kacheln kommen aus den andern Dateien. */
+body.abend{--deep:#0a0f14;min-height:100dvh;height:auto}
+body.abend:before{background:linear-gradient(#050b0db3,#050b0db3),url(img/start-hintergrund.webp) center/cover}
+@media(max-aspect-ratio:4/5){body.abend:before{background:linear-gradient(#050b0db3,#050b0db3),url(img/start-hintergrund-hoch.webp) center/100% 100%}}
+.abend .ecke{right:calc(66px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top))}.abend .ecke button{width:46px;height:46px;padding:10px}
+.abend h1{text-align:center}
+.abend dialog{box-shadow:0 0 0 3px #b98d3e,0 0 0 11px #14241c,0 0 0 13px #060d0a,0 24px 80px #000c}
+#home[hidden],.aschirm[hidden]{display:none}
+#angemeldet{margin:0 0 12px}
+
+.aschirm{min-height:100dvh;max-width:1180px;margin:0 auto;padding:66px 18px 34px;display:grid;gap:30px 48px;align-content:center}
+.aschirm h2{margin:0;text-align:center;font-size:clamp(28px,4.4vh,40px)}
+.abend #lobby{max-width:1180px;display:grid;flex-direction:initial;gap:30px 48px;align-items:center}.abend #lobby[hidden]{display:none}
+.aschirm .hint{margin:0;text-align:center}.aschirm .msg{margin:0;min-height:1.4em;text-align:center}
+@media(min-width:900px){.aschirm{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center}#stand{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}
+
+.abend .plaetze{gap:8px}.abend .platz .portrait,.abend .platz .leer{width:min(66px,100%)}.abend .codebox strong{font-size:46px}
+.spielwahl{--k:min(30%,200px);display:grid;grid-template-columns:repeat(3,minmax(0,200px));justify-content:center;gap:12px}
+.spielwahl .kachel,.kachel.naechste{padding:8px 6px 10px;gap:6px;border-radius:18px;color:#fdf0cf;font:inherit;min-width:0;width:100%;align-content:start}
+.spielwahl .kachel{cursor:pointer}.spielwahl .kachel:disabled{cursor:default;transform:none}
+.spielwahl .aus{border-color:#8b816c;box-shadow:none}.spielwahl .aus .bild{filter:grayscale(1) brightness(.55)}
+.haken{font-weight:700;font-size:15px;border-radius:99px;padding:3px 12px;background:#1c6b3c}.aus .haken{background:#2a2f30;color:#cfc8b8;font-weight:500}
+.spielwahl small{font-size:13.5px;line-height:1.2;color:#ffd98a;font-weight:600}.spielwahl small:empty{display:none}
+.kachel.naechste{width:min(280px,80%);margin:0 auto}.kachel.naechste:hover{transform:none;border-color:#d5a550}
+.aschalter{display:grid;gap:12px}.aschalter .schalter{margin:0;text-align:center}.aschalter .werte{justify-content:center}
+.aschalter .werte .btn{background:#0b1a14d9}.aschalter .werte .btn.an{border-color:var(--honey);box-shadow:inset 0 0 0 1px var(--honey);opacity:1}
+.ablauf{margin:0;text-align:center;font-weight:600;text-wrap:balance}
+
+.asieger{display:flex;justify-content:center;gap:14px}.asieger:empty{display:none}.asieger .portrait{width:108px;box-shadow:0 0 0 4px var(--honey),0 0 40px 6px #ffcf5a70}
+.tafel{overflow-x:auto;border:2px solid #b98d3e;border-radius:18px;background:#07170de6;padding:6px 10px}
+#tabelle{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:18px}
+#tabelle th{font-size:14.5px;font-weight:600;color:var(--mute);padding:6px 6px;text-align:center}#tabelle td{padding:7px 6px;border-top:1px solid #ffffff24;text-align:center}
+#tabelle .person{text-align:left;width:99%}.rang{color:var(--mute)}.wer{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;line-height:1.2}.wer .portrait{width:36px;flex:none;border-radius:6px}.wer small{color:var(--mute);font-size:13.5px}
+#tabelle .gesamt{font-size:24px;font-weight:800;color:var(--honey)}#tabelle .mein .wer>span:last-of-type{font-weight:700}#tabelle .erster td{background:#d5a55022}
+.teams{margin:0;text-align:center;font-weight:600;text-wrap:balance}
+
+#dlg-avatar{width:min(780px,94vw)}#figuren h3{margin:16px 0 8px}
+.portrait.rund{aspect-ratio:1;border-radius:50%;overflow:visible}.portrait.rund i{inset:0;border-radius:50%;background:url(img/stiche-figuren.webp) 0 0/800% 500%}
+@media(max-width:560px){#tabelle.viele .je{display:none}#tabelle{font-size:17px}.abend .awahl{font-size:12px;hyphens:auto}.haken{font-size:13.5px;padding:3px 8px}.spielwahl{gap:8px}}

@@ -5,7 +5,7 @@
  */
 const Klang = (() => {
   let ctx = null, out = null, noise = null;
-  const eigen = document.currentScript.dataset, LIEDER = (eigen.musik || '').split(' ').filter(Boolean);
+  const eigen = document.currentScript.dataset, LIEDER = (eigen.musik || '').split(' ').filter(Boolean), STIMMEN = (eigen.stimme || '').split(' ').filter(Boolean);
   let vol = 0.6, mute = false, mvol = 0.4, mmute = false;
   try { const s = JSON.parse(localStorage.getItem('watten-klang')); if (s) { vol = s.vol; mute = s.mute; mvol = s.mvol ?? mvol; mmute = s.mmute ?? mmute; } } catch { /* privat */ }
   const apply = () => { if (out) out.gain.value = mute ? 0 : vol; try { localStorage.setItem('watten-klang', JSON.stringify({ vol, mute, mvol, mmute })); } catch { /* privat */ } };
@@ -16,7 +16,7 @@ const Klang = (() => {
     ctx = new A(); out = ctx.createGain(); out.connect(ctx.destination); apply();
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    if (eigen.stimme) lade(eigen.stimme).then((b) => { stimme = b; }).catch(() => {});
+    for (const n of STIMMEN) lade(n).then((b) => { stimmen[n] = b; }).catch(() => {});
     for (const [n, k] of Object.entries(PROBEN)) if (LIEDER.length || n === 'karte') for (let i = 1; i <= k[1]; i++) datei(`karten/${k[0]}-${i}.wav?v=1`).then((b) => { (proben[n] ??= []).push(b); }).catch(() => {}); // fehlt eine Datei, klingt es wie früher
     musikStand();
   }
@@ -30,10 +30,20 @@ const Klang = (() => {
     let i = Math.floor(Math.random() * l.length); if (l.length > 1 && i === zuletzt[n]) i = (i + 1) % l.length;
     zuletzt[n] = i; const s = ctx.createBufferSource(); s.buffer = l[i]; s.connect(out); s.start(); return true;
   }
+  /** Aufgenommener Spruch. Ein neuer löst den alten ab, die Musik wird so lange leiser. Noch nicht geladen: dann das alte Geräusch. */
+  function spruch(n) {
+    const b = stimmen[n]; if (!b) return false;
+    const t = ctx.currentTime, s = ctx.createBufferSource();
+    if (stimmeLaeuft) try { stimmeLaeuft.stop(t); } catch { /* schon fertig */ }
+    stimmeLaeuft = s; s.buffer = b; s.connect(out); s.start(t);
+    if (mout && laeuft) { mout.gain.cancelScheduledValues(t); mout.gain.setTargetAtTime(mvol * mvol * 0.3, t, 0.06); setTimeout(() => { if (stimmeLaeuft === s) laut(0.4); }, b.duration * 1000); }
+    return true;
+  }
   const datei = (n) => fetch(`ton/${n}`).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); }).then((a) => new Promise((ok, nein) => ctx.decodeAudioData(a, ok, nein)));
-  const lade = (n) => datei(`${n}.mp3?v=1`);
+  const lade = (n) => datei(`${n}.mp3?v=2`);
   const BLENDE = 2.5;         // so viele Sekunden gehen zwei Stücke ineinander über
-  let stimme = null, stimmeLaeuft = null, mout = null, lied = 0, stelle = 0, jetzt = null, uhr = null, lauf = 0;
+  const stimmen = {}; // aufgenommene Sprüche
+  let stimmeLaeuft = null, mout = null, lied = 0, stelle = 0, jetzt = null, uhr = null, lauf = 0;
   const musikAn = () => LIEDER.length > 0 && !mmute && mvol > 0 && !document.hidden;
   const laut = (sek) => { if (mout) mout.gain.setTargetAtTime(mvol * mvol, ctx.currentTime, sek); }; // quadratisch, damit der Regler leise fein geht
   async function spiele(blende) {
@@ -90,23 +100,18 @@ const Klang = (() => {
     wasser(t) { burst(t, 0.9, 700, 0.5, 0.5, 'lowpass'); for (let i = 0; i < 7; i++) tone(t + 0.15 + i * 0.13, 260 + Math.random() * 200, 620 + Math.random() * 300, 0.09, 0.28); },
     feuer(t) { burst(t, 1.1, 420, 0.4, 0.8, 'lowpass'); for (let i = 0; i < 14; i++) burst(t + Math.random() * 1.1, 0.03, 1800 + Math.random() * 2600, 2, 0.5); tone(t, 90, 45, 0.6, 0.7); },
     zauber(t) { [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(t + i * 0.06, f, f * 1.01, 0.4, 0.2, 'triangle')); burst(t, 0.5, 6000, 1.5, 0.15); },
-    zauberer(t) { // der eigene Spruch; bis er geladen ist, das Funkeln
-      if (!stimme) { S.zauber(t); return; }
-      if (stimmeLaeuft) try { stimmeLaeuft.stop(t); } catch { /* schon fertig */ }
-      const s = stimmeLaeuft = ctx.createBufferSource(); s.buffer = stimme; s.connect(out); s.start(t);
-      if (mout && laeuft) { mout.gain.setTargetAtTime(mvol * mvol * 0.3, t, 0.06); setTimeout(() => { if (stimmeLaeuft === s) laut(0.4); }, stimme.duration * 1000); } // Musik kurz leiser
-    },
+    zauberer(t) { S.zauber(t); },
     narr(t) { tone(t, 520, 390, 0.14, 0.35, 'triangle'); tone(t + 0.15, 440, 260, 0.24, 0.35, 'triangle'); [0, 0.07, 0.16].forEach((d) => tone(t + d, 2600, 2550, 0.12, 0.1)); },
     treffer(t) { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.09, f, f, 0.45, 0.28, 'triangle')); },
     gross(t) { tone(t, 120, 48, 0.4, 0.9); burst(t, 0.25, 500, 0.6, 0.6, 'lowpass'); [392, 523, 659].forEach((f) => tone(t + 0.08, f, f, 0.7, 0.16, 'triangle')); },
   };
   const api = {
-    play(n, auchVerdeckt) { if (!ctx || mute || (document.hidden && !auchVerdeckt) || ctx.state !== 'running') return; try { if (!probe(n) && S[n]) S[n](ctx.currentTime + 0.005); } catch { /* egal */ } },
+    play(n, auchVerdeckt) { if (!ctx || mute || (document.hidden && !auchVerdeckt) || ctx.state !== 'running') return; try { if (!spruch(n) && !probe(n) && S[n]) S[n](ctx.currentTime + 0.005); } catch { /* egal */ } },
     get vol() { return vol; }, set vol(v) { vol = v; if (v > 0) mute = false; apply(); },
     get mute() { return mute; }, set mute(m) { mute = m; apply(); },
     get mvol() { return mvol; }, set mvol(v) { mvol = v; if (v > 0) mmute = false; apply(); musikStand(); },
     get mmute() { return mmute; }, set mmute(m) { mmute = m; if (!m && mvol === 0) mvol = 0.4; apply(); musikStand(); },
-    get musik() { return { laeuft, lied: LIEDER[lied % LIEDER.length] || null, spielt: !!jetzt, stimme: !!stimme, pegel: mout ? mout.gain.value : 0 }; },
+    get musik() { return { laeuft, lied: LIEDER[lied % LIEDER.length] || null, spielt: !!jetzt, stimmen: Object.keys(stimmen), pegel: mout ? mout.gain.value : 0 }; },
     get state() { return ctx ? ctx.state : 'aus'; },
   };
 

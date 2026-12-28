@@ -101,6 +101,7 @@ class Game {
     this.schlag = null;
     this.trumpf = null;
     this.trick = [];
+    this.letzter = null;             // der zuletzt abgeräumte Stich zum Nachschauen
     this.trickNo = 1;
     this.tricksWon = [0, 0];
     this.value = RULES.baseValue;
@@ -447,6 +448,7 @@ class Game {
     if (this.phase === 'trickEnd') {
       const w = this.lastWinner;
       this.emit('collect', { seat: w });
+      this.letzter = { stich: this.trick, seat: w };
       this.trick = [];
       if (this.tricksWon[teamOf(w)] >= RULES.tricksToWin) {
         return this.endRound(teamOf(w), this.value, 'tricks');
@@ -481,7 +483,7 @@ class Game {
       peek: this.phase === 'peek' && mine ? { card: this.peek, kritisch: isKritisch(this.peek, this.rules) } : null,
       schlag: this.schlag, trumpf: this.trumpf, haubi: this.haubi, guater: R.guater(this.trumpf, this.schlag, this.rules),
       sayable: this.announcing && mine && !this.offer ? this.sayable(seat) : [],
-      trick: this.trick.slice(), trickNo: this.trickNo, tricksWon: this.tricksWon.slice(),
+      letzter: this.letzter || null, trick: this.trick.slice(), trickNo: this.trickNo, tricksWon: this.tricksWon.slice(),
       winner: this.phase === 'trickEnd' ? this.lastWinner : null,
       legal: this.phase === 'play' && mine && !this.bid ? this.legal(seat) : [],
       value: this.value, bid: this.bid, bidding: this.bidding, canRaise: this.canRaise(seat),

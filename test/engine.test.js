@@ -322,3 +322,13 @@ test('3000 zufällige Partien: Regeln halten, keine fremden Karten in der Sicht'
     assert.equal(g.result.team, teamOf(g.score[0] >= 15 ? 0 : 1));
   }
 });
+
+test('Letzter Stich: sichtbar nach dem Abräumen, weg in der neuen Runde', () => {
+  const g = new Game({ dealer: 0 }); g.act(3, { type: 'skipCut' }); if (g.phase !== 'schlag') return; // jemand hat gleich alle drei aufgelegt
+  g.act(1, { type: 'schlag', card: g.hands[1][0] }); if (g.phase !== 'trumpf') return; g.act(0, { type: 'trumpf', card: g.hands[0][0] }); if (g.phase !== 'play') return;
+  assert.equal(g.view(0).letzter, null); const gelegt = [];
+  for (let k = 0; k < 4; k++) { const s = g.turn, c = g.legal(s)[0]; gelegt.push({ seat: s, card: c }); g.act(s, { type: 'play', card: c }); }
+  assert.equal(g.view(2).letzter, null, 'erst wenn er weggeräumt ist'); g.tick();
+  assert.deepEqual(g.view(2).letzter, { stich: gelegt, seat: g.lastWinner });
+  g.act(g.turn, { type: 'throwIn' }); if (g.phase === 'roundEnd') { g.tick(); assert.equal(g.view(1).letzter, null); }
+});

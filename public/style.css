@@ -337,3 +337,18 @@ dialog .btn.quiet{background:none;color:var(--ink)}
 #btn-musik{position:fixed;z-index:6;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:46px;height:46px;padding:10px;border-radius:50%;border:1px solid var(--edge);background:var(--panel);color:var(--honey);cursor:pointer;touch-action:manipulation}
 #btn-musik svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#btn-musik .strich{display:none}#btn-musik.aus{color:var(--mute)}#btn-musik.aus .strich{display:inline}
 .playing #btn-musik{display:none}
+
+/* Spieleabend: warten auf das nächste Spiel, Punkte am Ende eines Spiels */
+#abendwarten{position:fixed;inset:0;z-index:30;display:grid;align-content:center;justify-items:center;gap:10px;padding:24px;text-align:center;background:#0a1410f2;color:var(--white);font-size:18px}
+#abendwarten h2{font-size:clamp(34px,8vw,56px);color:var(--honey);margin:0}#abendwarten p{margin:0}
+dialog h3{margin:14px 0 6px;font-size:18px}
+.abendpunkte{list-style:none;margin:0 0 14px;padding:0;text-align:left}.abendpunkte li{display:grid;grid-template-columns:1fr auto 2.4em;gap:14px;align-items:baseline;padding:5px 8px;border-top:1px solid #5a3a1c40;font-size:17px;font-variant-numeric:tabular-nums}
+.abendpunkte .mein{font-weight:700}.abendpunkte em{font-style:normal;color:#17672f}.abendpunkte b{text-align:right}
+
+/* Letzter Stich */
+.table #btn-letzter{position:absolute;left:4px;bottom:4px;z-index:3}
+@media(min-width:700px) and (min-height:521px){.table #btn-letzter{left:24%}}
+#dlg-letzter{text-align:center}#dlg-letzter p{margin:12px 0}
+.letztkarten{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}.letztkarten>div{width:min(92px,16.5vw);display:grid;gap:6px;justify-items:center;font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+.letztkarten .bildchen{width:100%;border-radius:9px}.letztkarten .bildchen .kb{width:100%;height:auto;display:block}
+.letztkarten .sieg .bildchen{box-shadow:0 0 0 4px var(--honey)}.letztkarten .sieg span{font-weight:700}

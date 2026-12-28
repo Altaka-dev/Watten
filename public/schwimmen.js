@@ -35,7 +35,7 @@ function connect(first) {
   sock.onopen = () => {
     retry = 0; lastPong = Date.now();
     $('offline').hidden = true;
-    if (session && !outbox.some((m) => ['create', 'join', 'resume'].includes(m.type))) outbox.unshift({ type: 'resume', code: session.code, token: session.token });
+    if (session && !outbox.some((m) => ['create', 'join', 'resume'].includes(m.type))) outbox.unshift({ type: 'resume', spiel: 'schwimmen', code: session.code, token: session.token });
     if (konto) outbox.unshift({ type: 'hallo', key: konto.key });
     flush();
   };
@@ -69,9 +69,10 @@ document.addEventListener('visibilitychange', wake);
 window.addEventListener('online', wake);
 
 function receive(m) {
+  if (Abend.weiche(m)) return;
   switch (m.type) {
     case 'joined': closeDialogs(); remember({ code: m.code, token: m.token, name: (konto && konto.name) || $('in-name').value.trim() || (session || saved || {}).name }); queue.length = 0; state = null; break;
-    case 'state': queue.push(m); pump(); break;
+    case 'state': Abend.zeig(m); queue.push(m); pump(); break;
     case 'notice': notice(m); break;
     case 'nudge':
       Klang.play('stups', true); toast('Du bist dran!', 2500);
@@ -187,7 +188,7 @@ document.querySelectorAll('dialog .zu').forEach((b) => { b.onclick = () => b.clo
 renderKonto();
 
 
-$('btn-resume').onclick = () => { homeMsg('Verbinde …'); session = saved; connect({ type: 'resume', code: saved.code, token: saved.token }); };
+$('btn-resume').onclick = () => { homeMsg('Verbinde …'); session = saved; connect({ type: 'resume', spiel: 'schwimmen', code: saved.code, token: saved.token }); };
 if (session) connect();
 else if (saved && saved.token && (!urlCode || urlCode === saved.code)) { $('btn-resume').hidden = false; $('btn-resume').textContent = `Am Tisch ${saved.code} weiterspielen`; }
 
@@ -338,6 +339,7 @@ let safeTap = !!store.get('localStorage', 'watten-vertippschutz');
 
 function renderAll(events = []) {
   if (!state) return;
+  if (Abend.zeig(state)) return; // Spieleabend: gleich geht es los
   renderClaims();
   if (!state.game) { document.title = 'Schwimmen'; if ($('dlg-runde').open) $('dlg-runde').close(); show('lobby'); renderLobby(); return; }
   show('spiel');
@@ -437,7 +439,7 @@ function renderKnoepfe() {
     }
   } else text = g.phase === 'gameOver' ? '' : 'Aufgedeckt.';
   if (state.idle.length && !state.idle.includes(me)) { box.replaceChildren(); btn(`Bot für ${liste(state.idle.map((i) => nm(i)))}`, 'stups', () => send({ type: 'takeOver' })); }
-  if (state.nurBots && state.host && g.phase !== 'gameOver') btn('Spiel beenden, zurück zum Tisch', '', () => { lock(); send({ type: 'toLobby' }); });
+  if (state.nurBots && state.host && !state.abend && g.phase !== 'gameOver') btn('Spiel beenden, zurück zum Tisch', '', () => { lock(); send({ type: 'toLobby' }); });
   $('status').textContent = text; $('status').classList.toggle('mine', mine);
 }
 
@@ -464,7 +466,8 @@ function renderRunde() {
   }
   const row = el('div', 'btns'), b = (t, c, fn) => { const x = el('button', 'btn ' + c, t); x.onclick = fn; row.append(x); return x; };
   d.replaceChildren(kopf, ul);
-  if (over) {
+  if (over && state.abend) Abend.ende(state, d, b, send, lock);
+  else if (over) {
     const yes = state.votes.includes(state.seat), fehlt = state.players.filter((p, i) => !p.bot && !p.standin && !state.votes.includes(i)).map((p) => p.name);
     b(yes ? `Warte auf ${liste(fehlt)}` : 'Revanche', 'primary', () => { lock(); send({ type: 'rematch' }); }).disabled = yes;
     if (!yes && state.votes.length) d.append(el('p', 'tally', `${liste(state.votes.map((i) => nm(i)))} ${state.votes.length > 1 ? 'wollen' : 'will'} eine Revanche.`));

@@ -56,6 +56,7 @@ class Game {
     this.stich = [];                  // [{ seat, karte }] in Spielreihenfolge
     this.gespielt = [];               // alle Karten dieser Runde, die schon offen lagen
     this.gewinner = null;
+    this.letzter = null;              // der zuletzt abgeräumte Stich zum Nachschauen
     this.ready = [];
     this.timer = null;
     this.events.push({ t: 'austeilen', runde: this.runde, geber: this.geber, trumpfkarte: this.trumpfkarte });
@@ -117,7 +118,7 @@ class Game {
   /** Der Stich wird weggeräumt: nächster Stich oder Abrechnung. */
   abraeumen() {
     const seat = this.gewinner;
-    this.stich = []; this.gewinner = null;
+    this.letzter = { stich: this.stich, seat }; this.stich = []; this.gewinner = null;
     this.events.push({ t: 'abraeumen', seat });
     if (this.haende[seat].length) { this.phase = 'spiel'; this.turn = seat; return; }
     const punkte = this.ansagen.map((a, i) => R.punkte(a, this.stiche[i]));
@@ -155,7 +156,7 @@ class Game {
       andere: this.blind ? this.haende.map((h, i) => (i === seat ? null : h[0] || null)) : null,
       ansagen: this.ansagen.map((a, i) => (alleSehen || i === seat ? a : null)), angesagt: this.ansagen.map((a) => a != null),
       verboten: this.phase === 'ansage' && this.turn === seat ? R.verboten(this.ansagen, this.runde, this.rules) : null,
-      stiche: this.stiche.slice(), stich: this.stich.slice(), gewinner: this.gewinner,
+      stiche: this.stiche.slice(), stich: this.stich.slice(), letzter: this.letzter || null, gewinner: this.gewinner,
       stand: this.stand.slice(), verlauf: this.verlauf, ready: this.ready.slice(), sieger: this.sieger,
     };
   }

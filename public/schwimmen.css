@@ -168,3 +168,6 @@
 @media(max-width:759px){.sitz .bubble{max-width:92px;font-size:13px;padding:4px 7px}}
 .punkte span{white-space:nowrap}.klopf{text-wrap:balance}
 @media(max-width:375px){.klopf{font-size:14px;padding:3px 9px}}
+
+/* In der Lobby steht der eigene Platz da, wo man sitzt */
+.plaetze .platz.ich{grid-area:auto;justify-self:auto;align-self:auto;max-width:none}

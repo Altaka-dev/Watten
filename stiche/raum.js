@@ -8,7 +8,7 @@ const { Game } = require('./engine');
 const Bots = require('./bots');
 const R = require('../public/stiche-regeln');
 
-module.exports = ({ SchwimmRaum, UserError, Store, isBot, BOT_TAKEOVER }) => {
+module.exports = ({ SchwimmRaum, UserError, Store, isBot, BOT_TAKEOVER, Abend }) => {
   // So lange dauern die Animationen im Browser. Bots und Uhren warten sie ab.
   const ANIM = { austeilen: 1900, trumpfwahl: 1000, ansage: 250, aufgedeckt: 900, karte: 420, stich: 0, abraeumen: 380, wertung: 1500 };
   const TEMPO = Math.max(0.01, Number(process.env.SCHWIMM_TEMPO) || 1); // kleiner = schneller, nur für Tests
@@ -51,15 +51,17 @@ module.exports = ({ SchwimmRaum, UserError, Store, isBot, BOT_TAKEOVER }) => {
       if (leute.length < R.MIN) throw new UserError('Ihr müsst mindestens zu dritt sein. Setz sonst Bots dazu.');
       if (weg) throw new UserError(`${weg.name} ist gerade getrennt. Wart kurz, nach einer Minute wird der Platz frei.`);
       this.seats = leute; // leere Plätze fallen weg, die Reihenfolge bleibt
-      this.game = new Game({ players: leute.length, rules: this.rules });
-      this.busyUntil = 0;
+      this.anfangen();
       this.afterAction();
     }
+
+    anfangen() { this.game = new Game({ players: this.size, rules: this.rules }); this.busyUntil = 0; }
 
     checkVotes() {
       if (!this.game || this.game.phase !== 'gameOver' || !this.votes.size) return false;
       if (!this.seats.every((s, i) => isBot(s) || this.votes.has(i))) return false;
       this.votes.clear();
+      if (this.abend) { Abend.zurueck(this); return true; }
       this.game = new Game({ players: this.size, rules: this.rules, geber: (this.game.geber + 1) % this.size });
       this.afterAction();
       return true;

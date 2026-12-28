@@ -8,7 +8,7 @@ const { Game } = require('./engine');
 const Bots = require('./bots');
 const R = require('../public/schwimmen-regeln');
 
-module.exports = ({ Room, UserError, Store, send, isBot, BOT_TAKEOVER }) => {
+module.exports = ({ Room, UserError, Store, send, isBot, BOT_TAKEOVER, Abend }) => {
   // So lange dauern die Animationen im Browser. Bots und Uhren warten sie ab.
   const ANIM = { austeilen: 2300, wahl: 900, tausch: 750, schieben: 450, klopfen: 1300, neueMitte: 1100, aufdecken: 2200 };
   const TEMPO = Math.max(0.01, Number(process.env.SCHWIMM_TEMPO) || 1); // kleiner = schneller, nur für Tests
@@ -23,7 +23,7 @@ module.exports = ({ Room, UserError, Store, send, isBot, BOT_TAKEOVER }) => {
 
     toJSON() {
       return {
-        spiel: this.spiel, code: this.code, host: this.host, rules: this.rules, votes: [...this.votes], game: this.game && this.game.toJSON(),
+        spiel: this.spiel, code: this.code, host: this.host, rules: this.rules, votes: [...this.votes], game: this.game && this.game.toJSON(), abend: this.abend || undefined,
         seats: this.seats.map((s) => s && { name: s.name, uid: s.uid, token: s.token, bot: s.bot, avatar: s.avatar, memo: s.memo }),
       };
     }
@@ -71,15 +71,17 @@ module.exports = ({ Room, UserError, Store, send, isBot, BOT_TAKEOVER }) => {
       if (leute.length < R.MIN) throw new UserError('Ihr müsst mindestens zu zweit sein. Setz sonst einen Bot dazu.');
       if (weg) throw new UserError(`${weg.name} ist gerade getrennt. Wart kurz, nach einer Minute wird der Platz frei.`);
       this.seats = leute; // leere Plätze fallen weg, die Reihenfolge bleibt
-      this.game = new Game({ players: leute.length, rules: this.rules });
-      this.busyUntil = 0;
+      this.anfangen();
       this.afterAction();
     }
+
+    anfangen() { this.game = new Game({ players: this.size, rules: this.rules }); this.busyUntil = 0; }
 
     checkVotes() {
       if (!this.game || this.game.phase !== 'gameOver' || !this.votes.size) return false;
       if (!this.seats.every((s, i) => isBot(s) || this.votes.has(i))) return false;
       this.votes.clear();
+      if (this.abend) { Abend.zurueck(this); return true; }
       this.game = new Game({ players: this.size, rules: this.rules, dealer: (this.game.dealer + 1) % this.size });
       this.afterAction();
       return true;
@@ -91,6 +93,7 @@ module.exports = ({ Room, UserError, Store, send, isBot, BOT_TAKEOVER }) => {
     toLobby(ws) {
       const g = this.game;
       if (!g || this.seatOf(ws) < 0) return;
+      if (this.abend) return super.toLobby(ws);
       if (g.phase !== 'gameOver' && !(this.isHost(ws) && !this.menschDabei())) return;
       g.phase = 'gameOver'; // erlaubt dem gemeinsamen Teil das Aufräumen
       super.toLobby(ws);
@@ -121,6 +124,8 @@ module.exports = ({ Room, UserError, Store, send, isBot, BOT_TAKEOVER }) => {
       const events = this.game.takeEvents();
       this.idle = [];
       this.zaehlen(events);
+      Abend.merken(this, events);
+      Abend.werten(this);
       this.scheduleBots(events); // stellt auch fest, wie lange die Animationen dauern
       this.broadcast(events);
       this.watch();
@@ -204,6 +209,7 @@ module.exports = ({ Room, UserError, Store, send, isBot, BOT_TAKEOVER }) => {
           idle: this.idle.filter((k) => this.seats[k].ws && !this.seats[k].standin),
           nurBots: !!this.game && !this.menschDabei(),
           game: this.game ? this.game.view(i) : null,
+          abend: Abend.sicht(this),
           events,
         });
       });

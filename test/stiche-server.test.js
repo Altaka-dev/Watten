@@ -22,7 +22,7 @@ class C {
   /** Jede Nachricht: nur eigene Karten, Trumpfkarte, offen gespielte Karten und beim Hellsehen die der andern; keine geheimen Ansagen. */
   pruefe(m) {
     const g = m.game; if (!g) return;
-    const erlaubt = new Set([...g.hand, g.trumpfkarte, ...g.stich.map((x) => x.karte), ...(g.andere || []), ...m.events.flatMap((e) => [e.karte, e.trumpfkarte])]);
+    const erlaubt = new Set([...g.hand, g.trumpfkarte, ...g.stich.map((x) => x.karte), ...(g.letzter ? g.letzter.stich.map((x) => x.karte) : []), ...(g.andere || []), ...m.events.flatMap((e) => [e.karte, e.trumpfkarte])]);
     for (const c of JSON.stringify(m).match(/"[RBGYZN]\d+"/g) || []) if (!erlaubt.has(c.slice(1, -1))) this.leck = `${c} in ${g.phase}`;
     if (g.blind && g.hand.some((c) => c !== '?')) this.leck = 'eigene Karte beim Hellsehen';
     if (g.rules.ansage === 'geheim' && !['rundenende', 'gameOver'].includes(g.phase) && (g.ansagen.some((a, i) => a != null && i !== m.seat) || m.events.some((e) => e.t === 'ansage' && 'zahl' in e))) this.leck = 'geheime Ansage';
