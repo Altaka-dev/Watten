@@ -6,11 +6,12 @@
 const HERREN = 'EO GO HO SO EU GU HU SU'.split(' ');
 const TRUMPF = {
   sauspiel: [...HERREN, 'HA', 'HX', 'HK', 'H9', 'H8', 'H7'], ramsch: [...HERREN, 'HA', 'HX', 'HK', 'H9', 'H8', 'H7'],
-  wenz: ['EU', 'GU', 'HU', 'SU'], E: [...HERREN, 'EA', 'EX', 'EK', 'E9', 'E8', 'E7'], G: [...HERREN, 'GA', 'GX', 'GK', 'G9', 'G8', 'G7'],
+  wenz: ['EU', 'GU', 'HU', 'SU'], geier: ['EO', 'GO', 'HO', 'SO'], E: [...HERREN, 'EA', 'EX', 'EK', 'E9', 'E8', 'E7'], G: [...HERREN, 'GA', 'GX', 'GK', 'G9', 'G8', 'G7'],
   H: [...HERREN, 'HA', 'HX', 'HK', 'H9', 'H8', 'H7'], S: [...HERREN, 'SA', 'SX', 'SK', 'S9', 'S8', 'S7'],
 };
-const liste = (sp) => (sp.art.startsWith('wenz') ? TRUMPF.wenz : sp.art.startsWith('solo') ? TRUMPF[sp.farbe] : TRUMPF.sauspiel);
-const farbe = (sp) => (sp.art.startsWith('wenz') ? ['A', 'X', 'K', 'O', '9', '8', '7'] : ['A', 'X', 'K', '9', '8', '7']);
+const FARBWENZ = ['A', 'X', 'K', 'O', '9', '8', '7'], FARBGEIER = ['A', 'X', 'K', 'U', '9', '8', '7'];
+const liste = (sp) => (sp.art === 'farbwenz' ? ['EU', 'GU', 'HU', 'SU', ...FARBWENZ.map((w) => sp.farbe + w)] : sp.art === 'farbgeier' ? ['EO', 'GO', 'HO', 'SO', ...FARBGEIER.map((w) => sp.farbe + w)] : sp.art === 'geier' ? TRUMPF.geier : sp.art.startsWith('wenz') ? TRUMPF.wenz : sp.art.startsWith('solo') ? TRUMPF[sp.farbe] : TRUMPF.sauspiel);
+const farbe = (sp) => (sp.art.endsWith('geier') ? FARBGEIER : sp.art === 'farbwenz' ? FARBWENZ : sp.art.startsWith('wenz') ? ['A', 'X', 'K', 'O', '9', '8', '7'] : ['A', 'X', 'K', '9', '8', '7']);
 
 function gewinner(stich, sp) {
   for (const t of liste(sp)) { const i = stich.indexOf(t); if (i >= 0) return i; }     // höchsten Trumpf suchen
@@ -59,7 +60,7 @@ function abrechnung({ sp, spieler, haende, stiche, kontra, retour }, rules) {
   if (rules.laufende) {
     const T = liste(sp), hatTop = team.some((i) => haende[i].includes(T[0])), seite = hatTop ? team : andere;
     let n = 0; while (n < T.length && seite.some((i) => haende[i].includes(T[n]))) n++;
-    const [ab, bis] = sp.art === 'sauspiel' ? [3, 14] : sp.art.startsWith('wenz') ? [2, 4] : [3, 8];
+    const [ab, bis] = sp.art === 'sauspiel' ? [3, 14] : sp.art.startsWith('wenz') || sp.art === 'geier' ? [2, 4] : sp.art.startsWith('farb') ? [2, 8] : [3, 8];
     if (n >= ab) b += n > bis ? bis : n;
   }
   if (tout) b += b; if (kontra) b += b; if (retour) b += b;

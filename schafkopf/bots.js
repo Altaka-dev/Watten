@@ -7,22 +7,22 @@
 const R = require('../public/schafkopf-regeln');
 
 /* Schwellen, eingestellt über viele Testspiele (siehe Test „Bots“) */
-const P = { sauspiel: 11.5, wenz: 11.5, solo: 18.3, kontra: 15, kontraAllein: 11, retour: 6 };
+const P = { sauspiel: 11.5, wenz: 11.5, solo: 18.3, farbig: 16, kontra: 15, kontraAllein: 11, retour: 6 };
 
 /* ---------- Ansagen ---------- */
 
 /** Stärke für ein Spiel mit Ober und Unter: jeder Trumpf zählt, hohe mehr, dazu Säue und Farben, die man nicht hat. */
 function staerkeTrumpf(hand, sp) {
-  const t = R.truempfe(sp), tr = hand.filter((c) => t.includes(c)), rest = hand.filter((c) => !t.includes(c));
-  let s = tr.reduce((x, c) => { const i = t.indexOf(c); return x + (i < 2 ? 4 : i < 4 ? 3.2 : i < 8 ? 2.4 : c[1] === 'A' || c[1] === 'X' ? 1.9 : 1.5); }, 0);
+  const t = R.truempfe(sp), herren = R.ARTEN[sp.art].herren.length * 4, tr = hand.filter((c) => t.includes(c)), rest = hand.filter((c) => !t.includes(c));
+  let s = tr.reduce((x, c) => { const i = t.indexOf(c); return x + (i < 2 ? 4 : i < 4 ? 3.2 : i < herren ? 2.4 : c[1] === 'A' || c[1] === 'X' ? 1.9 : 1.5); }, 0);
   s += rest.filter((c) => c[1] === 'A').length * 1.6;
   const farben = R.FARBEN.filter((f) => f !== R.trumpffarbe(sp)), frei = farben.filter((f) => !rest.some((c) => c[0] === f)).length;
   return s + frei * 1.1;
 }
-/** Wenz: Unter zählen viel, dazu Säue und was dahinter lückenlos kommt. */
-function staerkeWenz(hand) {
-  const sp = { art: 'wenz' }, u = R.truempfe(sp).filter((c) => hand.includes(c));
-  let s = u.reduce((x, c) => x + { EU: 3.4, GU: 2.7, HU: 2, SU: 1.6 }[c], 0);
+/** Wenz und Geier: Unter oder Ober zählen viel, dazu Säue und was dahinter lückenlos kommt. */
+function staerkeWenz(hand, sp) {
+  const u = R.truempfe(sp).filter((c) => hand.includes(c));
+  let s = u.reduce((x, c) => x + { E: 3.4, G: 2.7, H: 2, S: 1.6 }[c[0]], 0);
   for (const f of R.FARBEN) {
     const k = hand.filter((c) => R.gruppe(c, sp) === f); let sicher = 0;
     for (const w of R.farbreihe(sp)) { if (!k.includes(f + w)) break; sicher++; }
@@ -41,6 +41,9 @@ function sicherAlles(hand, sp) {
     const k = hand.filter((c) => R.gruppe(c, sp) === f), reihe = R.farbreihe(sp); return k.every((c, i) => hand.includes(f + reihe[i]));
   });
 }
+/** Nur Unter oder nur Ober sind Trumpf, ohne Trumpffarbe. */
+const wieWenz = (sp) => R.ARTEN[sp.art].herren.length === 1 && !R.trumpffarbe(sp);
+const schwelle = (sp) => (!R.ARTEN[sp.art].allein ? P.sauspiel : R.ARTEN[sp.art].herren.length === 1 ? P.farbig : P.solo);
 /** Alle spielbaren Spiele mit Abstand zur Schwelle, das beste zuerst. */
 function plaene(hand, rules) {
   const l = [];
@@ -51,8 +54,8 @@ function plaene(hand, rules) {
       l.push({ art, farbe: f, plus: staerkeTrumpf(hand, { art }) - P.sauspiel, rang: a.rang, fein: -n - (hand.includes(f + 'X') ? 0.5 : 0) });
     } else if (a.tout) {
       for (const farbe of a.trumpf === 'wahl' ? R.soloFarben(hand) : [undefined]) l.push({ art, farbe, plus: sicherAlles(hand, { art, farbe }) ? 20 : -30, rang: a.rang, fein: 0 });
-    } else if (a.trumpf === 'wahl') for (const farbe of R.soloFarben(hand)) l.push({ art, farbe, plus: staerkeTrumpf(hand, { art, farbe }) - P.solo, rang: a.rang, fein: 0 });
-    else l.push({ art, plus: staerkeWenz(hand) - P.wenz, rang: a.rang, fein: 0 });
+    } else if (a.trumpf === 'wahl') for (const farbe of R.soloFarben(hand, art)) l.push({ art, farbe, plus: staerkeTrumpf(hand, { art, farbe }) - schwelle({ art }), rang: a.rang, fein: 0 });
+    else l.push({ art, plus: staerkeWenz(hand, { art }) - P.wenz, rang: a.rang, fein: 0 });
   }
   // Alleinspiele bringen mehr. Reicht das Blatt dafür, gehen sie vor.
   const wert = (x) => (x.plus >= 0 ? 100 + x.rang * 10 : 0) + x.plus + x.fein * 0.1;
@@ -71,14 +74,14 @@ function wahl(v) { const p = plaene(v.hand, v.rules).filter((x) => v.wahl.includ
 /* ---------- Kontra ---------- */
 function kontra(v) {
   const sp = v.spiel, a = R.ARTEN[sp.art];
-  if (sp.art.startsWith('wenz')) return staerkeWenz(v.hand) >= P.wenz + 0.5 && v.hand.filter((c) => c[1] === 'U').length >= 2;
+  if (wieWenz(sp)) return staerkeWenz(v.hand, sp) >= P.wenz + 0.5 && v.hand.filter((c) => c[1] === a.herren).length >= 2;
   if (a.allein) { const t = R.truempfe(sp); return staerkeTrumpf(v.hand, sp) >= P.kontraAllein && t.slice(0, 3).filter((c) => v.hand.includes(c)).length >= 2; }
   return staerkeTrumpf(v.hand, sp) >= P.kontra;
 }
 function retour(v) {
   const sp = v.spiel, voll = [...v.hand, ...v.stich.filter((x) => x.seat === v.seat).map((x) => x.karte)];
-  if (sp.art.startsWith('wenz')) return staerkeWenz(voll) >= P.wenz + P.retour / 2;
-  return staerkeTrumpf(voll, sp) >= (R.ARTEN[sp.art].allein ? P.solo : P.sauspiel) + P.retour;
+  if (wieWenz(sp)) return staerkeWenz(voll, sp) >= P.wenz + P.retour / 2;
+  return staerkeTrumpf(voll, sp) >= schwelle(sp) + P.retour;
 }
 
 /* ---------- Karten spielen ---------- */

@@ -19,8 +19,9 @@ function voll(blaetter, sperren = []) {
   }
   throw new Error('Blätter gehen nicht auf');
 }
+const OHNE = { geier: false, farbwenz: false, farbgeier: false }; // die Zusatzspiele haben eigene Tests
 /** Spiel mit festen Blättern. Geber ist Platz 3, also sagt und spielt Platz 0 zuerst. */
-const neu = (haende, rules) => new Game({ geber: 3, haende: Array.isArray(haende[0]) ? haende : voll(haende), rules });
+const neu = (haende, rules) => new Game({ geber: 3, haende: Array.isArray(haende[0]) ? haende : voll(haende), rules: { ...OHNE, ...rules } });
 /** Platz `wer` spielt sp, alle andern sagen „Weiter“. */
 function ansagen(g, wer, a) { while (g.phase === 'ansage') g.act(g.turn, { type: g.turn === wer ? 'spiele' : 'weiter' }); g.act(wer, { type: 'spiel', ...a }); return g; }
 const nein = (f, text) => assert.throws(f, (e) => e instanceof RuleError && (!text || text.test(e.message)));
@@ -82,6 +83,39 @@ test('Sie wird sofort aufgedeckt und ist gewonnen, 52 Punkte, kein Kontra; ohne 
   nein(() => g.act(0, { type: 'kontra' })); assert.ok(g.takeEvents().some((e) => e.t === 'sie' && e.karten.length === 8));
   assert.deepEqual(neu(h, { laufende: false }).stand, [-20, 60, -20, -20]);
   assert.equal(R.istSie(K('EO GO HO SO EU GU HU HA')), false);
+});
+
+/* ---------- ZUSATZSPIELE ---------- */
+const GEIER = { art: 'geier' }, FW = (farbe) => ({ art: 'farbwenz', farbe }), FG = (farbe) => ({ art: 'farbgeier', farbe }), EXTRA = { geier: true, farbwenz: true, farbgeier: true };
+test('Geier: nur die vier Ober sind Trumpf, Unter stehen zwischen König und Neun', () => {
+  assert.deepEqual(R.truempfe(GEIER), K('EO GO HO SO')); assert.deepEqual(R.farbreihe(GEIER), K('A X K U 9 8 7'));
+  assert.equal(R.gewinner(K('E9 EU EK E7'), GEIER), 2, 'König schlägt Unter'); assert.equal(R.gewinner(K('HA SO EU HX'), GEIER), 1); assert.equal(R.gewinner(K('H7 EU GU HU'), GEIER), 3, 'fremde Unter stechen nicht');
+  assert.deepEqual(R.erlaubt(K('EU E7 GO HA'), ['E9'], GEIER, false), K('EU E7'), 'Eichel-Unter bedient Eichel'); assert.deepEqual(R.erlaubt(K('EU HA GO'), ['SO'], GEIER, false), ['GO']);
+});
+test('Farbwenz und Farbgeier: elf Trümpfe, die andern Bilder sind normale Karten', () => {
+  assert.deepEqual(R.truempfe(FW('G')), K('EU GU HU SU GA GX GK GO G9 G8 G7')); assert.deepEqual(R.truempfe(FG('H')), K('EO GO HO SO HA HX HK HU H9 H8 H7'));
+  assert.equal(R.istTrumpf('EO', FW('G')), false); assert.equal(R.istTrumpf('GO', FW('G')), true, 'Laub-Ober als Karte der Trumpffarbe'); assert.equal(R.istTrumpf('EU', FG('H')), false);
+  assert.equal(R.gewinner(K('EA EO G7 EX'), FW('G')), 2); assert.equal(R.gewinner(K('GK GO GX G9'), FW('G')), 2); assert.equal(R.gewinner(K('HU HK H9 EU'), FG('H')), 1);
+  assert.deepEqual(R.erlaubt(K('EO GO SU H7'), ['G7'], FW('G'), false), K('GO SU')); assert.deepEqual(R.erlaubt(K('EO GO SU H7'), ['E7'], FW('G'), false), ['EO']);
+});
+test('Zusatzspiele: anfangs an, einzeln abschaltbar, Rang zwischen Sauspiel und Wenz', () => {
+  const h = K('EO GO EU GU E7 G7 S7 H7'), art = (r) => R.moeglich(h, R.pruefen(r)); assert.deepEqual(art({}), art(EXTRA)); assert.deepEqual(art(OHNE), ['sauspiel', 'wenz', 'solo', 'wenztout', 'solotout']);
+  assert.deepEqual(art(EXTRA), ['sauspiel', 'farbgeier', 'farbwenz', 'geier', 'wenz', 'solo', 'wenztout', 'solotout']); for (const a of Object.keys(EXTRA)) { assert.ok(art({ ...OHNE, [a]: true }).includes(a)); assert.equal(art({ ...OHNE, [a]: true }).length, 6); }
+  const raenge = R.ANSAGBAR.map((a) => R.ARTEN[a].rang); assert.deepEqual(raenge, raenge.slice().sort((a, b) => a - b)); assert.equal(R.spielPruefen({ art: 'geier' }, h, R.pruefen(OHNE)), null);
+});
+test('Farbe beim Farbwenz: ein Ober reicht, ein Unter nicht; beim Farbgeier umgekehrt', () => {
+  const h = K('EO GU SA S7 S8 S9 SX SK'); assert.deepEqual(R.soloFarben(h), ['S']); assert.deepEqual(R.soloFarben(h, 'farbwenz'), ['E', 'S']); assert.deepEqual(R.soloFarben(h, 'farbgeier'), ['G', 'S']);
+  const r = R.pruefen(EXTRA); assert.equal(R.spielPruefen({ art: 'farbwenz', farbe: 'G' }, h, r), null); assert.deepEqual(R.spielPruefen({ art: 'farbwenz', farbe: 'E' }, h, r), FW('E')); assert.equal(R.spielName(FG('G')), 'Laub-Farbgeier');
+});
+test('Zusatzspiele rechnen wie der Wenz: 5, Laufende ab 2, ohne Trumpffarbe höchstens 4, mit höchstens 8', () => {
+  assert.deepEqual([GEIER, FW('E'), FG('E')].map((sp) => rechne(sp, 70, 5).betrag), [5, 5, 5]); assert.deepEqual(rechne(GEIER, 95, 7).punkte, [18, -6, -6, -6]);
+  assert.equal(lauf(GEIER, 'EO', '').lauf, 0); assert.equal(lauf(GEIER, 'EO GO', '').lauf, 2); assert.equal(lauf(GEIER, 'EO GO HO SO EU', '').lauf, 4); assert.equal(lauf(FW('E'), 'EU GU', '').lauf, 2); assert.equal(lauf(FG('E'), 'EO GO HO SO EA', '').lauf, 5);
+  assert.equal(rechne(FW('E'), 70, 5, { haende: [[], K('EU GU HU SU EA EX'), K('EK EO E9 E8'), []] }).lauf, 8);
+});
+test('Ansagen mit Zusatzspielen: übernehmen, halten, mindestens das Genannte', () => {
+  const g = neu(['EO GO E7 G7', 'HO SO G8 S7', 'EU GU E8 H7', 'HU SU S8 H8'], EXTRA); g.act(0, { type: 'spiele' }); g.act(1, { type: 'hoeher', art: 'farbgeier' }); g.act(0, { type: 'halten' }); assert.equal(g.optionen(1).hoeher[0], 'farbwenz');
+  g.act(1, { type: 'hoeher', art: 'geier' }); g.act(0, { type: 'abgeben' }); assert.deepEqual(g.optionen(2).hoeher, ['wenz', 'solo', 'wenztout', 'solotout']); g.act(2, { type: 'weiter' }); g.act(3, { type: 'weiter' });
+  nein(() => g.act(1, { type: 'spiel', art: 'farbwenz', farbe: 'S' }), /mindestens Geier/); g.act(1, { type: 'spiel', art: 'geier' }); zuEnde(g); assert.equal(g.phase, 'spielende');
 });
 
 /* ---------- ANSAGEN ---------- */
@@ -227,7 +261,7 @@ test('Ramsch Durchmarsch: alle acht Stiche gewinnen, 7 von jedem', () => { asser
 
 /* ---------- EINSTELLUNGEN UND PARTIE ---------- */
 test('Einstellungen: Standard und ungültige Werte', () => {
-  assert.deepEqual(R.STANDARD, { weiter: 'neu', kontra: true, laufende: true, tout: true, spiele: 16 }); assert.deepEqual(R.pruefen({ spiele: 5, tout: 'ja', weiter: 'x' }), R.STANDARD); assert.deepEqual(R.SCHALTER.at(-1).werte.map(([x]) => x), [16, 8, 32, 0]);
+  assert.deepEqual(R.STANDARD, { weiter: 'neu', kontra: true, laufende: true, tout: true, geier: true, farbwenz: true, farbgeier: true, spiele: 16 }); assert.deepEqual(R.pruefen({ spiele: 5, tout: 'ja', weiter: 'x' }), R.STANDARD); assert.deepEqual(R.SCHALTER.at(-1).werte.map(([x]) => x), [16, 8, 32, 0]);
   assert.ok(!R.moeglich(K('E7 G7 S7 H7'), R.pruefen({ tout: false })).some((a) => a.endsWith('tout')));
 });
 test('Augen und fremde Karten bleiben bis zum Ende geheim', () => {
@@ -250,7 +284,7 @@ test('Erklärungen und Sortierung passen zum Spiel', () => {
 test('10.000 Zufallsspiele: beide Prüfungen stimmen überein, immer 120 Augen, Punkte immer 0', { timeout: 300000 }, () => {
   const ANZAHL = 10000, zahl = {}; let gespielt = 0, sau = 0, davon = 0;
   while (gespielt < ANZAHL) {
-    const rules = { weiter: w(['neu', 'ramsch']), kontra: w([true, true, false]), laufende: w([true, true, false]), tout: w([true, false]), spiele: 0 };
+    const rules = { weiter: w(['neu', 'ramsch']), kontra: w([true, true, false]), laufende: w([true, true, false]), tout: w([true, false]), geier: w([true, false]), farbwenz: w([true, false]), farbgeier: w([true, false]), spiele: 0 };
     let haende; if (gespielt % 50 === 0) { const s = K('EO GO HO SO EU GU HU SU'), r = R.DECK.filter((c) => !s.includes(c)).sort(() => Math.random() - 0.5); haende = [r.slice(0, 8), r.slice(8, 16), s, r.slice(16)]; }
     const g = new Game({ rules, haende }), start = g.haende.map((h) => h.slice()), stiche = []; let gesucht = false; const nurRamsch = rules.weiter === 'ramsch' && Math.random() < 0.3;
     while (!['spielende', 'zusammen'].includes(g.phase)) {
@@ -258,7 +292,7 @@ test('10.000 Zufallsspiele: beide Prüfungen stimmen überein, immer 120 Augen, 
       if (g.timer) { g.tick(); continue; }
       const s = g.turn, h = g.haende[s];
       if (g.phase === 'ansage') { const o = g.optionen(s), l = Object.keys(o).filter((x) => o[x] && x !== 'hoeher').map((type) => ({ type })); if (o.hoeher && Math.random() < 0.15) for (const art of o.hoeher) l.push({ type: 'hoeher', art }); g.act(s, nurRamsch ? { type: 'weiter' } : w(l)); continue; }
-      if (g.phase === 'wahl') { const l = g.view(s).wahl, art = l.includes('sauspiel') && Math.random() < 0.6 ? 'sauspiel' : w(l); g.act(s, { type: 'spiel', art, farbe: w(art === 'sauspiel' ? R.rufbar(h) : R.soloFarben(h).length ? R.soloFarben(h) : ['E']) }); continue; }
+      if (g.phase === 'wahl') { const l = g.view(s).wahl, art = l.includes('sauspiel') && Math.random() < 0.6 ? 'sauspiel' : w(l); g.act(s, { type: 'spiel', art, farbe: w(art === 'sauspiel' ? R.rufbar(h) : R.ARTEN[art].trumpf === 'wahl' ? R.soloFarben(h, art) : ['E']) }); continue; }
       const liegt = g.stich.map((x) => x.karte), a = R.erlaubt(h, liegt, g.spiel, g.gesucht), b = Kontrolle.erlaubt(h, liegt, g.spiel, gesucht);
       assert.deepEqual(sortiert(a), sortiert(b), JSON.stringify([h, liegt, g.spiel, gesucht])); assert.ok(a.length);
       for (const c of h) if (!a.includes(c)) { nein(() => g.act(s, { type: 'karte', karte: c })); break; }
@@ -273,6 +307,6 @@ test('10.000 Zufallsspiele: beide Prüfungen stimmen überein, immer 120 Augen, 
     assert.deepEqual(p, Kontrolle.abrechnung({ sp: g.spiel, spieler: g.spieler, haende: start, stiche, kontra: g.kontra != null, retour: g.retour }, rules).map((x) => x + 0), JSON.stringify([g.spiel, g.ergebnis, start]));
     if (g.spiel.sau) sau++;
   }
-  for (const a of ['sauspiel', 'wenz', 'solo', 'wenztout', 'solotout', 'sie', 'ramsch']) assert.ok(zahl[a] > 50, `${a} zu selten: ${JSON.stringify(zahl)}`); assert.ok(davon > 5, 'Davonlaufen kam vor');
+  for (const a of ['geier', 'farbwenz', 'farbgeier', 'sauspiel', 'wenz', 'solo', 'wenztout', 'solotout', 'sie', 'ramsch']) assert.ok(zahl[a] > 50, `${a} zu selten: ${JSON.stringify(zahl)}`); assert.ok(davon > 5, 'Davonlaufen kam vor');
   console.log('# Zufallsspiele', JSON.stringify(zahl), 'davongelaufen', davon);
 });

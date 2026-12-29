@@ -71,3 +71,9 @@
 .folge{padding-bottom:12px;margin-bottom:4px;border-bottom:2px solid #23150a40}.folge h3{margin:0 0 4px;font-size:19px}.folge p{margin:0 0 8px;line-height:1.35}
 .folge-reihe{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}.folge-reihe .kk{display:flex;gap:4px}.folge-reihe .kb{width:calc((100% - 20px)/6);flex:none}
 @media(max-height:519px) and (min-width:560px){#i-folge{font-size:12.5px;margin-top:0}#i-folge .suit{height:14px}}
+/* „Partner des Spielers“ ist lang: auf kleinen Bildschirmen zweizeilig, damit keine Karte verdeckt wird */
+@media(max-width:899px){.sitz .rolle.partner{white-space:normal;width:76px;text-align:center;font-size:11.5px;line-height:1.15;padding:2px 3px 3px}}
+@media(max-width:429px){.schafkopf .selbst .rolle.partner{font-size:11px;padding:1px 6px 2px}}
+/* Farbwenz und Farbgeier haben sieben Karten in einer Reihe */
+.folge-reihe .kk:has(.kb:nth-child(7)) .kb{width:calc((100% - 24px)/7)}
+.arten h3{margin:16px 0 4px}.arten p{margin:0 0 7px;line-height:1.35}

@@ -96,7 +96,7 @@ module.exports = ({ StichRaum, UserError, Store, isBot, BOT_TAKEOVER }) => {
           if (!s.uid) return; // Gäste und Bots zählen nicht
           const p = e.punkte[i], sieg = p > 0 ? 1 : 0, meins = sieg && e.seiteS?.includes(i) ? e.art : '';
           Store.schafkopf(s.uid, {
-            spiele: 1, siege: sieg, punkte: p, sauspiele: meins === 'sauspiel' ? 1 : 0, wenze: meins.startsWith('wenz') ? 1 : 0,
+            spiele: 1, siege: sieg, punkte: p, sauspiele: meins === 'sauspiel' ? 1 : 0, wenze: /wenz|geier/.test(meins) ? 1 : 0,
             soli: meins.startsWith('solo') || meins === 'sie' ? 1 : 0, schneider: sieg && e.schneider ? 1 : 0, gewinn: sieg ? p : null,
           });
         });
