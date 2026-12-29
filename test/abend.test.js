@@ -6,6 +6,7 @@ const os = require('node:os'), fs = require('node:fs'), path = require('node:pat
 const WebSocket = require('ws');
 const A = require('../public/abend-regeln');
 const W = require('../public/stiche-regeln');
+const S = require('../public/schafkopf-regeln');
 
 const PORT = 3993, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'abend-'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,7 +40,7 @@ class C {
   async until(f, ms = 20000) { const t = Date.now(); while (!f(this)) { if (Date.now() - t > ms) throw new Error(`Zeit um (${this.name}): ${f}`); await wait(5); } return this; }
 }
 const tisch = async (namen) => { const cs = []; for (const [i, name] of namen.entries()) { const c = await new C(name).open({ type: i ? 'join' : 'create', spiel: 'abend', name, code: i ? cs[0].key.code : undefined }); cs.push(c); await c.until((x) => x.s); } return cs; };
-/** Spielt in jedem der drei Spiele irgendeinen erlaubten Zug. */
+/** Spielt in jedem dieser Spiele irgendeinen erlaubten Zug. */
 function zug(c) {
   const s = c.s, g = s && s.game; if (!g || g.phase === 'gameOver' || c.ws.readyState !== 1) return;
   const a = (x) => c.send({ type: 'act', action: x }), me = s.seat;
@@ -51,6 +52,11 @@ function zug(c) {
     if (g.turn !== me) return;
     if (g.phase === 'trumpfwahl') a({ type: 'trumpf', farbe: 'R' }); else if (g.phase === 'ansage') a({ type: 'ansage', zahl: g.verboten === 0 ? 1 : 0 });
     else if (g.phase === 'spiel') a({ type: 'karte', karte: g.blind ? '?' : W.erlaubt(g.hand, g.stich.map((x) => x.karte))[0] });
+  } else if (c.seite === 'schafkopf') {
+    if (g.phase === 'spielende') { if (!g.ready.includes(me)) a({ type: 'ready' }); return; }
+    if (g.turn !== me) return;
+    if (g.phase === 'ansage') a({ type: g.optionen.abgeben ? 'abgeben' : g.optionen.spiele ? 'spiele' : 'weiter' });
+    else if (g.phase === 'wahl') { const art = g.wahl[0]; a({ type: 'spiel', art, farbe: S.ARTEN[art].ruf ? S.rufbar(g.hand)[0] : S.soloFarben(g.hand, art)[0] }); } else if (g.phase === 'spiel') a({ type: 'karte', karte: S.erlaubt(g.hand, g.stich.map((x) => x.karte), g.spiel, g.gesucht)[0] });
   }
 }
 async function spielen(cs, f, ms = 60000) { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('Spiel hängt: ' + JSON.stringify(cs[0].s && cs[0].s.game && [cs[0].seite, cs[0].s.game.phase, cs[0].s.game.turn])); cs.forEach(zug); await wait(60); } }
@@ -112,6 +118,25 @@ test('Ganzer Abend: Schwimmen und das Ansagespiel, Abwesende, Neustart, Zwischen
     b.s = null; b.seite = 'stiche'; await b.weiter(); await b.until((x) => x.seite === 'abend' && x.s && x.s.lauf);
     const chef = a.s.host ? a : b; chef.send({ type: 'toLobby' }); await a.until((x) => x.s && !x.s.lauf); assert.equal(a.s.players.length, 8); assert.equal(a.s.players.filter(Boolean).length, 3);
     assert.ok(!srv.err, srv.err);
+  } finally { await stop(srv, 'SIGKILL'); }
+});
+
+test('Schafkopf am Spieleabend: nur zu viert, eingestellte Länge, Neustart mittendrin, Punkte nach dem Endstand', { timeout: 240000 }, async () => {
+  assert.deepEqual([2, 3, 4, 5].map((n) => A.spiel('schafkopf').passt(n)), [false, false, true, false]); assert.ok(A.STANDARD.spiele.includes('schafkopf'));
+  let srv = await boot();
+  try {
+    const cs = await tisch(['Anna', 'Ben', 'Cleo']), [a, b, c] = cs;
+    a.send({ type: 'wahl', wahl: { spiele: ['schafkopf', 'schwimmen'] } }); await a.until((x) => x.s.wahl.spiele.length === 2); a.send({ type: 'start' }); await a.until((x) => /Schafkopf geht nur zu viert/.test(x.fehler()));
+    a.send({ type: 'addBot' }); await a.until((x) => x.s.players.filter(Boolean).length === 4); a.send({ type: 'start' });
+    await spielen(cs, () => cs.every((x) => x.seite === 'schwimmen' && x.s?.game?.phase === 'gameOver')); const erst = a.s.abend.punkte;
+    for (const x of cs) x.send({ type: 'rematch' }); for (const x of cs) await x.until((y) => y.seite === 'abend' && y.s?.lauf); b.send({ type: 'start' });
+    for (const x of cs) await x.until((y) => y.seite === 'schafkopf' && y.s?.game); assert.equal(a.s.game.spieleGesamt, 8); assert.equal(a.s.rules.geier, true); assert.deepEqual([a.s.abend.nr, a.s.abend.von], [2, 2]);
+    await spielen(cs, () => a.s?.game?.nr >= 3); await wait(200); await stop(srv); srv = await boot(); // Server schläft mitten im Spiel ein
+    for (const x of cs) { x.s = null; await x.weiter(); await x.until((y) => y.s?.game); } assert.ok(a.s.game.nr >= 3); assert.equal(a.s.abend.nr, 2);
+    await spielen(cs, () => cs.every((x) => x.s?.game?.phase === 'gameOver'), 120000);
+    const g = a.s.game, q = a.s.abend.punkte; assert.equal(g.verlauf.length, 8); assert.deepEqual(q, A.punkte(A.plaetze(g.stand))); for (const i of g.sieger) assert.equal(q[i], 3);
+    for (const x of cs) x.send({ type: 'rematch' }); for (const x of cs) await x.until((y) => y.seite === 'abend' && y.s?.lauf); assert.equal(c.s.lauf.fertig, true);
+    assert.deepEqual(c.s.lauf.ergebnisse.map((e) => e.spiel), ['schwimmen', 'schafkopf']); assert.deepEqual(A.stand(c.s.lauf.ergebnisse, 4), erst.map((x, i) => x + q[i])); assert.ok(!srv.err, srv.err);
   } finally { await stop(srv, 'SIGKILL'); }
 });
 

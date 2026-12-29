@@ -11,7 +11,9 @@
   const DECK = FARBEN.flatMap((f) => WERTE.map((w) => f + w));
   const DECKS = 6, MISCHEN_AB = (DECKS * 52) / 4; // so viele Karten sind noch da, wenn drei Viertel verbraucht sind
   const PLAETZE = 7, HAENDE_MAX = 4;
-  const START = 1000, MIN = 10, MAX = 500, SCHRITT = 10, CHIPS = [10, 50, 100, 500];
+  const START = 1000, MIN = 10, SCHRITT = 10, CHIPS = [10, 50, 100, 500, 1000];
+  /* Nach oben zählt nur, was man hat. Bei einer Billion ist Schluss, damit immer genau gerechnet wird. */
+  const MAX = 1e12;
   const name = (c) => `${FARBNAME[c[0]]} ${WERTNAME[c[1]] || c[1]}`;
   /** Dateiname eines eigenen Kartenbilds, zum Beispiel kreuz-koenig */
   const datei = (c) => `${FARBNAME[c[0]].toLowerCase()}-${{ X: '10', B: 'bube', D: 'dame', K: 'koenig', A: 'ass' }[c[1]] || c[1]}`;

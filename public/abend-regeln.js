@@ -10,12 +10,14 @@
     { id: 'watten', name: 'Watten', passt: (n) => n === 2 || n === 4, leute: 'zu zweit oder zu viert' },
     { id: 'schwimmen', name: 'Schwimmen', passt: (n) => n >= 2 && n <= 8, leute: 'zu zweit bis zu acht' },
     { id: 'stiche', name: W.NAME, passt: (n) => n >= 3 && n <= 6, leute: 'zu dritt bis zu sechst' },
+    { id: 'schafkopf', name: 'Schafkopf', passt: (n) => n === 4, leute: 'zu viert' },
   ];
   /* Einstellungen vor dem Start. Der erste Wert ist voreingestellt. */
   const SCHALTER = [
     { id: 'runden', name: 'Wie oft jedes Spiel?', werte: [[1, 'Einmal'], [2, 'Zweimal'], [3, 'Dreimal']] },
     { id: 'watten', spiel: 'watten', name: 'Watten geht über', werte: [[1, 'Eine Partie'], [2, '2 Bummerl']] },
     { id: 'stiche', spiel: 'stiche', name: `${W.NAME} geht über`, werte: [['kurz', '8 Runden'], ['alle', 'Alle Runden']] },
+    { id: 'schafkopf', spiel: 'schafkopf', name: 'Schafkopf geht über', werte: [[8, '8 Spiele'], [16, '16 Spiele']] },
   ];
   const STANDARD = { spiele: SPIELE.map((s) => s.id), ...Object.fromEntries(SCHALTER.map((s) => [s.id, s.werte[0][0]])) };
   function pruefen(x) {

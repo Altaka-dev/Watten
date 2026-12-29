@@ -7,6 +7,7 @@
 const A = require('../public/abend-regeln');
 const Z = require('../public/zeichen');
 const W = require('../public/stiche-regeln');
+const S = require('../public/schafkopf-regeln');
 
 const WARTEN = Number(process.env.ABEND_WARTEN_MS) || 12_000; // so lange wartet ein Spiel, bis alle umgezogen sind
 
@@ -89,6 +90,7 @@ module.exports = ({ SchwimmRaum, UserError, Store, send, RAEUME }) => {
         neu.abend = abend;
         if (id === 'watten') neu.bummerl = this.wahl.watten;
         if (id === 'stiche') neu.rules = W.pruefen({ laenge: this.wahl.stiche });
+        if (id === 'schafkopf') neu.rules = S.pruefen({ spiele: this.wahl.schafkopf });
         for (const [k, s] of neu.seats.entries()) s.avatar = null, neu.giveAvatar(k, id === 'stiche' ? s.figur : abend.leute[sitz[k]].avatar);
         neu.abendUhr = setTimeout(() => { neu.abendGenug = true; abendLos(neu); }, WARTEN);
         neu.abendUhr.unref?.();
@@ -175,7 +177,7 @@ module.exports = ({ SchwimmRaum, UserError, Store, send, RAEUME }) => {
     if (!a || a.ergebnis || !g || g.phase !== 'gameOver') return;
     let wert; // je Platz am Tisch, größer ist besser
     if (r.spiel === 'schwimmen') wert = r.seats.map((_, i) => (g.sieger === i ? Infinity : (a.raus || []).findIndex((x) => x.includes(i))));
-    else if (r.spiel === 'stiche') wert = g.stand;
+    else if (r.spiel === 'stiche' || r.spiel === 'schafkopf') wert = g.stand;
     else wert = r.seats.map((_, i) => (i % 2 === g.result.team ? 1 : 0));
     const p = A.plaetze(wert), q = A.punkte(p), platz = [], punkte = [];
     a.sitz.forEach((person, i) => { platz[person] = p[i]; punkte[person] = q[i]; });

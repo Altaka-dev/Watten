@@ -11,7 +11,7 @@ const Z = require('../public/zeichen');
 
 const PLAETZE = 4;
 
-module.exports = ({ StichRaum, UserError, Store, isBot, BOT_TAKEOVER }) => {
+module.exports = ({ StichRaum, UserError, Store, isBot, BOT_TAKEOVER, Abend }) => {
   // So lange dauern die Animationen im Browser. Bots und Uhren warten sie ab.
   const ANIM = { austeilen: 2100, sie: 2600, ansage: 700, zusammen: 300, spiel: 1500, kontra: 900, retour: 900, karte: 420, sau: 700, stich: 0, abraeumen: 380, ergebnis: 500 };
   const TEMPO = Math.max(0.01, Number(process.env.SCHWIMM_TEMPO) || 1); // kleiner = schneller, nur für Tests
@@ -64,6 +64,7 @@ module.exports = ({ StichRaum, UserError, Store, isBot, BOT_TAKEOVER }) => {
       if (!this.game || this.game.phase !== 'gameOver' || !this.votes.size) return false;
       if (!this.seats.every((s, i) => isBot(s) || this.votes.has(i))) return false;
       this.votes.clear();
+      if (this.abend) { Abend.zurueck(this); return true; }
       this.game = new Game({ rules: this.rules, geber: (this.game.geber + 1) % PLAETZE });
       this.afterAction();
       return true;

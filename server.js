@@ -751,7 +751,7 @@ const SchwimmRaum = require('./schwimmen/raum')({ Room, UserError, Store, send, 
 /** Tische für das Stich-Ansage-Spiel, bauen auf denen für Schwimmen auf */
 const StichRaum = require('./stiche/raum')({ SchwimmRaum, UserError, Store, isBot, BOT_TAKEOVER, Abend });
 /** Tische für Schafkopf, immer zu viert */
-const SchafkopfRaum = require('./schafkopf/raum')({ StichRaum, UserError, Store, isBot, BOT_TAKEOVER });
+const SchafkopfRaum = require('./schafkopf/raum')({ StichRaum, UserError, Store, isBot, BOT_TAKEOVER, Abend });
 /** Offene Tische für Blackjack: Kommen und Gehen jederzeit, kein gemeinsamer Start */
 const BlackjackRaum = require('./blackjack/raum')({ Room, UserError, Store, send });
 /** Musikquiz: alle raten gleichzeitig, die Ausschnitte kommen von Deezer */

@@ -4,7 +4,7 @@
  * Muss vor dem Skript des Spiels geladen werden.
  */
 const Abend = (() => {
-  const SPIELE = ['watten', 'schwimmen', 'stiche', 'abend'];
+  const SPIELE = ['watten', 'schwimmen', 'stiche', 'schafkopf', 'abend'];
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   const liste = (n) => n.join(', ').replace(/, ([^,]+)$/, ' und $1');
   let schirm = null;

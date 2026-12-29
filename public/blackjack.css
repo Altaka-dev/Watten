@@ -3,8 +3,14 @@
 @media(max-aspect-ratio:4/5){.blackjack.schwimmen:not(.stiche):before,.blackjack.schwimmen.playing:not(.stiche):before{background:url(img/casino-tisch-hoch.webp) center/100% 100%}}
 .blackjack.schwimmen #home h1{font-size:clamp(60px,18vw,104px)}.blackjack .lead{text-wrap:balance}
 
-.blackjack #tisch{--b:min(76px,11.6dvh*.531);height:100dvh;min-height:420px;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;overflow:hidden;width:min(1100px,100%);margin:0 auto;padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px,env(safe-area-inset-left))}
+.blackjack #tisch{--b:min(112px,17.5dvh*.531);--s:min(200px,28vw);height:100dvh;min-height:420px;display:grid;grid-template:auto minmax(0,1fr) auto auto/var(--s) minmax(0,1fr) var(--s);column-gap:6px;overflow:hidden;width:min(1100px,100%);margin:0 auto;padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px,env(safe-area-inset-left))}
 .bjgut{color:#8fe0a0}.bjschlecht{color:#ff9d8f}dialog .bjgut{color:#17672f}dialog .bjschlecht{color:var(--danger)}
+
+/* Der Tisch: Bank oben, du unten, die andern links und rechts */
+.bjkopf,.bjmein,.bjfuss{grid-column:1/4}.links{grid-area:2/1}.tischmitte{grid-area:2/2}.rechts{grid-area:2/3}
+.blackjack #tisch.allein .seite{display:none}.blackjack #tisch.allein .tischmitte{grid-column:1/4}
+.seite{display:flex;flex-direction:column;justify-content:space-evenly;gap:5px;min-width:0;min-height:0;padding:2px 0}.links{flex-direction:column-reverse}
+.tischmitte{min-width:0;min-height:0;display:flex;flex-direction:column;container-type:inline-size}.tischmitte .bjmitte{flex:1}
 
 /* Kopf: Aufhören und Pause weit weg von den Spielknöpfen */
 .bjkopf{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 0 4px}
@@ -12,12 +18,12 @@
 .rand{min-height:40px;min-width:86px;padding:4px 12px;border:1px solid var(--edge);border-radius:20px;background:var(--panel);color:var(--white);font-weight:600;font-size:15px;cursor:pointer;touch-action:manipulation}.rand:hover{background:#17502b}.rand.an{background:var(--honey);color:var(--ink)}.rand:disabled{opacity:.45}
 
 /* Bank */
-.bank{display:grid;justify-items:center;gap:4px}
-.bankkarten{display:flex;justify-content:center;gap:6px;width:min(100%,560px)}
-.bankkarten .bjkarte{width:var(--b);flex:0 1 auto;min-width:0}.bankkarten .bjkarte{margin-right:calc((var(--n) - 4)*-1*clamp(0px,(var(--n) - 4)*100px,1px)*8)}.bankkarten .bjkarte:last-child{margin-right:0}
+.bank{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:4px}
+.bankkarten{--w:min(var(--b),(100cqw - 6px)/2);display:flex;justify-content:center;width:100%}
+.bankkarten .bjkarte{width:var(--w);flex:none}.bankkarten .bjkarte+.bjkarte{margin-left:min(6px,(100cqw - var(--n)*var(--w))/(var(--n) - 1))}
 .bjkarte{position:relative;display:block}.bjkarte .kb{display:block;width:100%;height:auto;aspect-ratio:340/640;box-shadow:0 2px 6px #000a;border-radius:14.1%/7.5%}
 .bjkarte.bjfrei{aspect-ratio:340/640;border:2px dashed #ffffff38;border-radius:14.1%/7.5%}
-.bankname{display:flex;align-items:center;gap:8px;font-weight:600;text-shadow:0 1px 3px #000}.bankname b{background:var(--white);color:var(--ink);border-radius:12px;padding:0 11px;font-size:19px;text-shadow:none}
+.bankname{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 8px;font-size:18px;font-weight:600;text-shadow:0 1px 3px #000}.bankname b{background:var(--white);color:var(--ink);border-radius:12px;padding:1px 12px;font-size:21px;text-shadow:none;white-space:nowrap}
 .kaputt .bankname b{background:var(--danger);color:#fff}
 .bjkarte.bjneu{animation:bj-ein .26s cubic-bezier(.2,.8,.3,1)}@keyframes bj-ein{from{transform:translate(20vw,-32vh) rotate(24deg);opacity:.2}}
 .bjkarte.dreht{animation:bj-ein .22s cubic-bezier(.2,.8,.3,1)}.rueck{position:absolute;inset:0;animation:bj-dreh .2s .22s ease-in both}.bjkarte.dreht>.kb{animation:bj-auf .2s .4s ease-out both}
@@ -25,8 +31,6 @@
 
 /* Mitspieler */
 .bjmitte{min-height:0;display:flex;flex-direction:column;justify-content:center;padding:4px 0}
-.andere{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-content:center}
-.andere[data-n="1"]{grid-template-columns:minmax(0,190px);justify-content:center}.andere[data-n="2"],.andere[data-n="4"]{grid-template-columns:repeat(2,minmax(0,184px));justify-content:center}
 .mit{position:relative;min-width:0;display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto minmax(44px,auto);gap:3px 7px;align-items:center;padding:5px 6px;border:1px solid #b98d3e80;border-radius:12px;background:#07190de0}
 .mit.bjdran{border-color:var(--honey);box-shadow:0 0 0 2px var(--honey),0 0 16px #ffcf5a80}.mit.bjweg,.mit.pause{opacity:.62}
 .mbild .portrait{width:34px;height:45px;box-shadow:0 0 0 1px var(--edge)}
@@ -35,6 +39,7 @@
 .mhand{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 4px;text-align:center;font-size:12.5px;line-height:1.15}
 .mhand>b{font-size:14px;white-space:nowrap}.mhand em{font-style:normal;grid-column:1/3;white-space:nowrap;color:var(--mute);font-weight:600}.mhand em.bjgut{color:#8fe0a0}.mhand em.bjschlecht{color:#ff9d8f}
 .mhaende .mhand:not(:only-child){grid-template-columns:1fr;border-radius:8px;background:#ffffff14;height:40px;align-content:center}.mhand:not(:only-child) em{grid-column:1}.mhand.aktiv:not(:only-child){background:var(--honey);color:var(--ink)}.mhand.aktiv:not(:only-child) em{color:var(--ink)}
+.mhaende[data-n="3"],.mhaende[data-n="4"]{grid:auto auto/1fr 1fr;gap:2px}.mhaende[data-n="3"] .mhand:not(:only-child),.mhaende[data-n="4"] .mhand:not(:only-child){height:21px;grid-template-columns:auto auto;justify-content:center;border-radius:6px}.mhaende[data-n="3"] .mhand em,.mhaende[data-n="4"] .mhand em{grid-column:auto!important}
 .mhand.kaputt>b{color:#ff9d8f;text-decoration:line-through}
 .mks{display:flex;min-width:0;overflow:hidden}.mk{flex:none;width:23px;height:28px;margin-right:clamp(-12px,(3 - var(--k))*5px,2px);display:grid;justify-items:center;align-content:center;font:700 13px/1 Bricolage,sans-serif;background:#fffdf6;color:#1b1b22;border-radius:4px;box-shadow:0 0 0 1px #0005}.mk svg{width:10px;height:10px;fill:currentColor}.mk.rot{color:#b81420}
 .mk.bjneu{animation:bj-mini .24s ease-out}@keyframes bj-mini{from{transform:translateY(-26px);opacity:0}}
@@ -58,8 +63,9 @@
 
 /* Chips */
 .chip{display:inline-block;flex:none;width:17px;height:17px;border-radius:50%;border:0;padding:0;background:url(img/chips/10.webp) center/100% 100%;box-shadow:0 1px 2px #000a}
-.c50{background-image:url(img/chips/50.webp)}.c100{background-image:url(img/chips/100.webp)}.c500{background-image:url(img/chips/500.webp)}
-.chip.cgross{width:clamp(60px,18.5vw,78px);height:clamp(60px,18.5vw,78px);cursor:pointer;touch-action:manipulation;box-shadow:0 4px 8px #000c;transition:transform .1s}.chip.cgross:active{transform:translateY(-6px)}.chip.cgross:disabled{opacity:.35;cursor:default}
+.c50{background-image:url(img/chips/50.webp)}.c100{background-image:url(img/chips/100.webp)}.c500{background-image:url(img/chips/500.webp)}.c1000{background-image:url(img/chips/1000.webp)}
+.chip.cgross{--g:clamp(50px,14.6vw,78px);width:var(--g);height:var(--g);cursor:pointer;touch-action:manipulation;box-shadow:0 4px 8px #000c;transition:transform .1s}.chip.cgross:active{transform:translateY(-6px)}.chip.cgross:disabled{opacity:.35;cursor:default}
+.chip.rund{background:radial-gradient(#8e1b16 55%,#5e0f0c);border:3px solid #d9ae55;color:#fff3d6;font:700 calc(var(--g)*.27)/1 Bricolage,sans-serif;text-shadow:0 1px 2px #000}
 
 .bjstatus{display:flex;justify-content:center;align-items:center;gap:9px;font-weight:600;font-size:17px;line-height:1.2;min-height:28px;text-align:center;text-shadow:0 1px 3px #000,0 0 10px #021006}.bjstatus.mine{color:var(--honey)}
 .uhr{flex:none;min-width:32px;padding:0 7px;border-radius:14px;background:var(--panel);border:1px solid var(--edge);color:var(--white);font-variant-numeric:tabular-nums}.uhr.knapp{background:var(--danger)}
@@ -67,7 +73,7 @@
 .bjknoepfe{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;min-height:52px;width:min(100%,620px);margin:0 auto}
 .bjknoepfe .btn{min-height:52px;padding:4px 6px;font-size:clamp(14px,4vw,17px);white-space:nowrap}.bjknoepfe[data-n="5"] .btn{font-size:clamp(12.5px,3.4vw,16px);padding:4px 2px}
 .bjknoepfe .ziehen{background:#1c6b3c;border-color:#6fd07c}.bjknoepfe .halten{background:#8e1b16;border-color:#ffb3a8}.bjknoepfe .rat{box-shadow:0 0 0 3px var(--honey)}.bjknoepfe .sicher{background:var(--honey);color:var(--ink)}
-.bjknoepfe.setzt{grid-auto-flow:row}.chips{display:flex;justify-content:center;gap:clamp(8px,3vw,18px)}.reihe2{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:7px}.reihe2 .btn{min-height:48px}
+.bjknoepfe.setzt{grid-auto-flow:row}.chips{display:flex;justify-content:center;gap:clamp(5px,1.7vw,16px)}.reihe2{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:7px}.reihe2 .btn{min-height:48px}
 
 /* Fuß */
 .bjfuss{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0 8px;min-width:0}
@@ -86,10 +92,12 @@
 .botzeile{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0}#dlg-regeln h3{margin:16px 0 6px}#btn-bot{margin:4px 0 16px}
 
 /* Wenig Höhe: alles etwas enger */
-@media(max-height:720px) and (max-width:899px){.blackjack #tisch{--b:min(50px,9.3dvh*.531)}.mit{grid-template-rows:auto minmax(38px,auto);padding:3px 5px;gap:1px 6px}.mbild .portrait{width:27px;height:36px}.mit{grid-template-columns:27px minmax(0,1fr)}.mhaende{height:38px}.mhaende .mhand:not(:only-child){height:36px}.mk{height:25px}.andere{gap:4px}.kreis{width:84px;height:84px;font-size:13px}.turm{height:40px}.turm .chip{width:34px;height:34px}.turm{width:34px}.kreis b{font-size:18px}.meine{min-height:96px}.chip.cgross{width:58px;height:58px}.bjknoepfe .btn{min-height:46px}.reihe2 .btn{min-height:42px}.bjfuss{padding:4px 0 5px}.blackjack .selbst .fig{width:36px;height:48px}.blackjack .tool{width:44px;min-width:44px;height:44px}.bjkopf{padding:3px 0 2px}.rand{min-height:36px}.bjstatus{font-size:16px;min-height:24px}.bjmein{gap:3px}}
-@media(min-width:900px) and (min-height:560px){.blackjack #tisch{--b:min(96px,14dvh*.531)}.andere,.andere[data-n]{grid-template-columns:repeat(auto-fit,minmax(0,172px));justify-content:center;gap:10px}.andere[data-n="4"],.andere[data-n="5"],.andere[data-n="6"]{grid-template-columns:repeat(6,minmax(0,172px))}.andere[data-n="4"]{grid-template-columns:repeat(4,minmax(0,172px))}.andere[data-n="5"]{grid-template-columns:repeat(5,minmax(0,172px))}.mtext{font-size:15.5px}.bjstatus{font-size:20px}.tipp{font-size:16px}.bjkopf b{font-size:19px}.bjkopf span{font-size:14px}}
-/* Handy quer: Bank und Mitspieler links, eigene Hand rechts */
-@media(max-height:519px) and (min-width:560px){.blackjack #tisch{--b:min(44px,14dvh*.531);min-height:0;width:100%;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1.05fr);column-gap:12px}.bjkopf{grid-column:1/3}.bank{grid-area:2/1}.bjmitte{grid-area:3/1/5/2;justify-content:flex-start}.bjmein{grid-area:2/2/4/3;align-content:end}.bjfuss{grid-area:4/2}.meine{min-height:0}.bjzuschauer{font-size:12px}.einladen{padding:8px 12px;font-size:14px}}
+@media(max-height:720px) and (max-width:899px){.blackjack #tisch{--b:min(76px,14.5dvh*.531)}.mit{grid-template-rows:auto minmax(38px,auto);padding:3px 5px;gap:1px 6px}.mbild .portrait{width:27px;height:36px}.mit{grid-template-columns:27px minmax(0,1fr)}.mhaende{height:38px}.mhaende .mhand:not(:only-child){height:36px}.mk{height:25px}.kreis{width:84px;height:84px;font-size:13px}.turm{height:40px}.turm .chip{width:34px;height:34px}.turm{width:34px}.kreis b{font-size:18px}.meine{min-height:96px}.chip.cgross{--g:clamp(48px,14.4vw,58px)}.bjknoepfe .btn{min-height:46px}.reihe2 .btn{min-height:42px}.bjfuss{padding:4px 0 5px}.blackjack .selbst .fig{width:36px;height:48px}.blackjack .tool{width:44px;min-width:44px;height:44px}.bjkopf{padding:3px 0 2px}.rand{min-height:36px}.bjstatus{font-size:16px;min-height:24px}.bjmein{gap:3px}}
+/* PC: die andern sitzen im Bogen neben Bank und eigener Hand */
+@media(min-width:900px) and (min-height:560px){.blackjack #tisch{--b:min(130px,17.5dvh*.531);--s:min(250px,20vw);width:min(1260px,100%);grid-template:auto minmax(0,1fr) auto auto/var(--s) minmax(0,1fr) var(--s);column-gap:14px}.bjmein{grid-column:2}.seite{grid-row:2/4;gap:12px;padding:10px 0}.mit{width:min(100%,205px)}.links .mit{align-self:flex-end}.links[data-n="3"] .mit:nth-child(2),.links[data-n="4"] .mit:nth-child(2),.links[data-n="4"] .mit:nth-child(3){align-self:flex-start}.rechts[data-n="3"] .mit:nth-child(2){align-self:flex-end}.mtext{font-size:15.5px}.bjstatus{font-size:20px}.tipp{font-size:16px}.bjkopf b{font-size:19px}.bjkopf span{font-size:14px}.bankname{font-size:20px}.bankname b{font-size:24px}}
+/* Handy quer: Bank und eigene Hand nebeneinander zwischen den andern */
+@media(max-height:519px) and (min-width:560px){.blackjack #tisch{--b:min(56px,18dvh*.531);--s:min(170px,20vw);min-height:0;width:100%;grid-template:auto minmax(0,1fr) auto auto auto auto/var(--s) minmax(0,.42fr) minmax(0,1fr) var(--s);column-gap:10px;row-gap:3px}.bjkopf{grid-column:1/5}.bjmein{display:contents}.links{grid-area:2/1/7/2}.rechts{grid-area:2/4/7/5}.tischmitte{grid-area:2/2}.meine{grid-area:2/3;align-items:center;min-height:0}.bjstatus{grid-area:3/2/4/4;font-size:16px;min-height:22px}.tipp{grid-area:4/2/5/4}.bjknoepfe{grid-area:5/2/6/4}.bjfuss{grid-area:6/2/7/4;padding:3px 0 5px}
+.blackjack #tisch.allein{grid-template-columns:0 minmax(0,1fr) minmax(0,1fr) 0}.blackjack #tisch.allein .tischmitte{grid-column:2}.seite{gap:3px}.bankname{font-size:15px}.bankname b{font-size:18px}.kreis{width:84px;height:84px;font-size:13px}.kreis b{font-size:18px}.kreis .turm{width:34px;height:40px}.kreis .turm .chip{width:34px;height:34px}.chip.cgross{--g:46px}.bjknoepfe{min-height:44px}.bjknoepfe .btn,.reihe2 .btn{min-height:40px}.blackjack .selbst .fig{width:36px;height:48px}.blackjack .tool{width:44px;min-width:44px;height:44px}.bjzuschauer{font-size:12px}.einladen{padding:4px 8px;font-size:13px}.einladen .btn{font-size:13px!important;padding:4px 8px!important;min-height:36px}.ecode strong{font-size:18px}}
 @media(prefers-reduced-motion:reduce){.bjkarte,.bjkarte *,.mk,.bjhand.kaputt .bjkk{animation:none!important}.rueck{display:none}}
 
 .meine{align-items:flex-start}
@@ -99,16 +107,16 @@
 .kreis{margin:auto}
 @media(max-height:760px){.einladen{padding:7px 12px}.einladen p:first-child{display:none}.einladen .btn{min-height:38px;padding:4px 12px}.ecode strong{font-size:21px}}
 .blackjack .selbst .stext{justify-items:start;width:max-content;max-width:100%}
-@media(max-height:650px) and (max-width:559px){.blackjack #tisch{--b:min(44px,7.7dvh*.531)}}
 .blackjack #notice{top:calc(54px + env(safe-area-inset-top))}
 .blackjack .selbst .stext{background:#07190dcc;border-radius:10px;padding:2px 9px 3px;margin-left:-3px}
 .blackjack #notice:not(.on){opacity:0;visibility:hidden}
 .blackjack .bjknoepfe .btn:disabled{opacity:1;background:#0d2616;border-color:#b98d3e59;color:#93a596}
-/* Bank größer, vor allem wenn wenige mitspielen */
 .einladen .btns{flex-wrap:nowrap}.einladen .btn{font-size:14px;padding:6px 11px;white-space:nowrap}
-@media(min-height:721px){.bankname{font-size:18px}.bankname b{font-size:23px;padding:1px 13px}}
-@media(min-height:721px) and (max-width:899px){.blackjack #tisch{--b:min(90px,13.2dvh*.531)}.blackjack #tisch:has(.andere:not([data-n="4"],[data-n="5"],[data-n="6"],[data-n="7"])){--b:min(112px,17.5dvh*.531)}.blackjack #tisch:has(.andere[data-n="7"]){--b:min(76px,11dvh*.531)}}
-@media(min-height:560px) and (max-height:720px) and (max-width:899px){.blackjack #tisch:has(.andere:not([data-n="4"],[data-n="5"],[data-n="6"],[data-n="7"])){--b:min(72px,13dvh*.531)}}
-@media(min-width:900px) and (min-height:560px){.blackjack #tisch{--b:min(120px,14.4dvh*.531)}.blackjack #tisch:has(.andere:not([data-n="4"],[data-n="5"],[data-n="6"],[data-n="7"])){--b:min(130px,17.5dvh*.531)}}
-@media(min-width:900px) and (min-height:800px){.bankname{font-size:21px}.bankname b{font-size:27px}}
-@media(max-height:519px) and (min-width:560px){.blackjack #tisch{--b:min(52px,17dvh*.531)}.blackjack #tisch:has(.andere[data-n="7"]){--b:min(40px,13dvh*.531)}}
+.kaputt .bankname b{font-size:clamp(15px,4.3vw,22px)}
+@media(max-height:650px) and (max-width:559px){.seite{gap:2px;padding:0}.mit{padding:1px 5px}.mhaende{height:34px}.mk{height:22px}.mbild .portrait{height:32px}.bjhand{gap:1px}}
+@media(max-height:760px) and (min-width:900px){.blackjack #tisch.allein{--b:min(110px,15.5dvh*.531)}}
+.mtext span{white-space:nowrap}
+@media(max-width:379px){.blackjack .selbst .stext{font-size:13px;padding:2px 6px 3px}}
+@media(max-height:650px) and (max-width:559px){.mhaende[data-n="3"] .mhand:not(:only-child),.mhaende[data-n="4"] .mhand:not(:only-child){height:16px}}
+@media(max-height:519px) and (min-width:560px){.kaputt .bankname b{font-size:12.5px;padding:2px 7px}.blackjack #tisch.allein .bank{grid-template-columns:none;grid-auto-flow:column;justify-content:center;align-items:center;gap:12px}.blackjack #tisch.allein .bankkarten{width:calc(var(--b)*2 + 6px)}.blackjack #tisch.allein .bankkarten .bjkarte{--w:var(--b)}.blackjack #tisch.allein .bankkarten .bjkarte+.bjkarte{margin-left:min(6px,(var(--b)*2 + 6px - var(--n)*var(--b))/(var(--n) - 1))}.ecode{margin:0 0 2px!important}}
+.seite[data-n="1"] .mit{margin:auto 0 9%}

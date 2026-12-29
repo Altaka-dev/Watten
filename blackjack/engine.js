@@ -173,7 +173,7 @@ class Tisch {
     soll(this.phase === 'setzen', 'Gerade läuft eine Runde. Du kannst danach setzen.');
     const s = this.finde(id); soll(s && this.platzVon(id) >= 0, 'Du sitzt gerade nicht am Tisch.');
     const alles = s.chips + s.einsatz;
-    soll(betrag === 0 || R.einsatzGueltig(betrag, alles), alles < R.MIN ? 'Du hast zu wenig Chips. Hol dir neue.' : `Setzen kannst du 10 bis ${R.maxEinsatz(alles)} Chips.`);
+    soll(betrag === 0 || R.einsatzGueltig(betrag, alles), alles < R.MIN ? 'Du hast zu wenig Chips. Hol dir neue.' : `Setzen kannst du 10 bis ${R.maxEinsatz(alles).toLocaleString('de-DE')} Chips.`);
     soll(!fertig || betrag, 'Leg erst einen Einsatz hin.');
     if (s.pause) s.pause = null; // wer setzt, macht wieder mit
     s.chips = alles - betrag; s.einsatz = betrag; s.fertig = !!fertig; s.ohne = 0;

@@ -142,7 +142,7 @@ function renderFiguren() {
   };
   const andere = (feld) => (id) => state.players.find((p, i) => p && i !== state.seat && !p.bot && p[feld] === id);
   box.replaceChildren();
-  teil('Für Watten und Schwimmen', ZEICHEN.AVATARE, Figuren, ich.avatar, andere('avatar'), (id) => { merke('watten-figur', id); send({ type: 'avatar', id }); });
+  teil('Für Watten, Schwimmen und Schafkopf', ZEICHEN.AVATARE, Figuren, ich.avatar, andere('avatar'), (id) => { merke('watten-figur', id); send({ type: 'avatar', id }); });
   if (state.wahl.spiele.includes('stiche')) teil(`Für ${WREGELN.NAME}`, WREGELN.FIGUREN, WFiguren, ich.figur, andere('figur'), (id) => { merke('wizard-figur', id); send({ type: 'figur', id }); });
   $('dlg-avatar').scrollTop = oben;
 }

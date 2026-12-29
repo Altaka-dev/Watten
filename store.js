@@ -112,7 +112,8 @@ function dbStore(url) {
     await pool.query(`CREATE TABLE IF NOT EXISTS schwimmen_statistik (id text PRIMARY KEY, ${SFELDER.map((f) => `${f} integer NOT NULL DEFAULT 0`).join(', ')})`);
     await pool.query(`CREATE TABLE IF NOT EXISTS stiche_statistik (id text PRIMARY KEY, ${WSUMME.map((f) => `${f} integer NOT NULL DEFAULT 0`).join(', ')}, ${WMAX.map((f) => `${f} integer`).join(', ')})`);
     await pool.query(`CREATE TABLE IF NOT EXISTS schafkopf_statistik (id text PRIMARY KEY, ${KSUMME.map((f) => `${f} integer NOT NULL DEFAULT 0`).join(', ')}, ${KMAX.map((f) => `${f} integer`).join(', ')})`);
-    await pool.query(`CREATE TABLE IF NOT EXISTS blackjack_statistik (id text PRIMARY KEY, ${BSUMME.map((f) => `${f} integer NOT NULL DEFAULT 0`).join(', ')}, ${BMAX.map((f) => `${f} integer`).join(', ')})`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS blackjack_statistik (id text PRIMARY KEY, ${BSUMME.map((f) => `${f} integer NOT NULL DEFAULT 0`).join(', ')}, ${BMAX.map((f) => `${f} bigint`).join(', ')})`);
+    await pool.query(`ALTER TABLE blackjack_statistik ${BMAX.map((f) => `ALTER COLUMN ${f} TYPE bigint`).join(', ')}`); // ohne Einsatzgrenze werden die Gewinne groß
     await pool.query('CREATE INDEX IF NOT EXISTS watten_verlauf_spieler ON watten_verlauf USING gin (spieler)');
     await pool.query(`DELETE FROM watten_partien WHERE geaendert < now() - interval '${KEEP_DAYS} days'`);
   })().catch((e) => { ready = null; throw e; }));
@@ -154,7 +155,7 @@ function dbStore(url) {
     async schwimmen(ids) { return q(`SELECT id, ${SFELDER.join(', ')} FROM schwimmen_statistik WHERE id = ANY($1)`, [ids]); },
     async stiche(ids) { return q(`SELECT id, ${WFELDER.join(', ')} FROM stiche_statistik WHERE id = ANY($1)`, [ids]); },
     async schafkopf(ids) { return q(`SELECT id, ${KFELDER.join(', ')} FROM schafkopf_statistik WHERE id = ANY($1)`, [ids]); },
-    async blackjack(ids) { return q(`SELECT id, ${BFELDER.join(', ')} FROM blackjack_statistik WHERE id = ANY($1)`, [ids]); },
+    async blackjack(ids) { return (await q(`SELECT id, ${BFELDER.join(', ')} FROM blackjack_statistik WHERE id = ANY($1)`, [ids])).map((e) => { for (const f of BMAX) if (e[f] != null) e[f] = Number(e[f]); return e; }); },
     async save(deltas, rooms, gone, partien, sDeltas, wDeltas, kDeltas, bDeltas) {
       return zusammen(async (c) => {
         // Es wird immer nur dazugezählt. So gehen alte Werte nie verloren, auch wenn das Lesen einmal scheitert.
