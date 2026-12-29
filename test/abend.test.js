@@ -135,7 +135,7 @@ test('Watten am Spieleabend: Team gewinnt gemeinsam, Partner wechseln, vorzeitig
     }
     const p = a.s.abend.punkte; assert.deepEqual(p.slice().sort(), [0, 0, 3, 3]); assert.equal(p[0], p[2]); assert.equal(p[1], p[3]);
     a.send({ type: 'toLobby' }); await a.until((x) => x.seite === 'abend' && x.s && x.s.lauf); // Gastgeber darf gleich weiter
-    cs[2].send({ type: 'schluss' }); a.send({ type: 'start' }); await a.until((x) => x.seite === 'watten' && x.s && x.s.game); assert.notEqual(a.s.players[(a.s.seat + 2) % 4].name, partner1);
+    for (const c of cs) await c.until((x) => x.seite === 'abend' && x.s && x.s.lauf); cs[2].send({ type: 'schluss' }); a.send({ type: 'start' }); await a.until((x) => x.seite === 'watten' && x.s && x.s.game); assert.notEqual(a.s.players[(a.s.seat + 2) % 4].name, partner1);
     assert.ok(!srv.err, srv.err);
   } finally { await stop(srv, 'SIGKILL'); }
 });

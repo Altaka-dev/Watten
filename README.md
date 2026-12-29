@@ -115,6 +115,7 @@ Rundenwerte, der Abstand für Gestrichen und die Bummerl-Voreinstellung stehen o
 
 - Musik und Sprüche liegen in `public/ton/`: `wizard-1.mp3` und `wizard-2.mp3` (Wizard, im Wechsel), `entspannt.mp3` (Watten, Schwimmen und Schafkopf), `zauberer.mp3` und `narr.mp3` (bei jedem Zauberer und jedem Narren). Zum Austauschen eine MP3 mit demselben Namen hineinlegen.
 - Karten- und Chipgeräusche liegen in `public/ton/karten/` (aus „Casino Audio“ von Kenney, kenney.nl, frei nutzbar, CC0).
+- Die Startseite zeigt zuerst Kategorien (Stammtisch, Glücksspiel). Jede Kategorie ist ein Abschnitt `gruppe` in `public/start.html`, ihr Bild heißt `public/img/start-gruppe-<name>.webp`. Ein neues Spiel kommt als Kachel in den passenden Abschnitt.
 - Die Startseite „Kartenrunde“ nutzt die Bilder `public/img/start-….webp`, die Karten in den Kacheln sind die echten Spielkarten.
 - Die 40 runden Figuren für Wizard stehen in `public/img/stiche-figuren.webp`, ihre Namen in `public/stiche-regeln.js`.
 
