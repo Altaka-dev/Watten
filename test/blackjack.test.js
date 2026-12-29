@@ -114,9 +114,14 @@ test('Aufgeben: nur eingeschaltet, nur als erster Zug, halber Einsatz zurück, b
   netto(spiel('HK HK K6 K5', 'a', an), -50, 'aufgegeben'); netto(spiel('HK HK K6 KA', 'a', an), -100, 'bankblackjack'); netto(spiel('HK H9 K6', 'a', { ...an, einsatz: 10 }), -5); assert.deepEqual(spiel('HK H9 K6', 'a', an).bank, ['H9']);
   const t = spiel('HK HK K2 K2', 'z', an); nein(() => t.zug('a', 'aufgeben'), /erster Zug/); const g = spiel('H8 HK K8 K2 K2', 't', an); assert.ok(!g.view('a').zuege.includes('aufgeben'));
 });
-test('Einsätze: 10 bis 500 in Zehnerschritten, nie mehr als da ist, Nachholen erst unter 10', () => {
-  const t = tisch(''); for (const n of [5, 15, 510, -10, 10.5, NaN, '50', null]) nein(() => t.setzen('a', n, true)); nein(() => t.setzen('a', 0, true)); nein(() => t.nachholen('a'), /weniger als 10/);
-  const s = t.finde('a'); s.chips = 25; nein(() => t.setzen('a', 30, false), /10 bis 20/); t.setzen('a', 20, false); assert.equal(s.chips, 5); nein(() => t.nachholen('a')); t.setzen('a', 0, false); assert.equal(s.chips, 25); s.chips = 5; s.bekommen = 1000; t.nachholen('a'); assert.equal(s.chips, 1005); assert.equal(t.gewinn(s), -995, 'Nachholen bringt keinen Vorteil');
+test('Einsätze: ab 10 in Zehnerschritten, nach oben alles, was da ist, Nachholen erst unter 10', () => {
+  const t = tisch(''); for (const n of [5, 15, 1010, -10, 10.5, NaN, '50', null]) nein(() => t.setzen('a', n, true)); nein(() => t.setzen('a', 0, true)); nein(() => t.nachholen('a'), /weniger als 10/);
+  const s = t.finde('a'); t.setzen('a', 1000, false); assert.equal(s.chips, 0, 'alles setzen geht'); t.setzen('a', 0, false); s.chips = 5000005; t.setzen('a', 5000000, false); assert.equal(s.chips, 5); t.setzen('a', 0, false); assert.equal(R.maxEinsatz(5e15), 1e12); s.chips = 25; nein(() => t.setzen('a', 30, false), /10 bis 20/); t.setzen('a', 20, false); assert.equal(s.chips, 5); nein(() => t.nachholen('a')); t.setzen('a', 0, false); assert.equal(s.chips, 25); s.chips = 5; s.bekommen = 1000; t.nachholen('a'); assert.equal(s.chips, 1005); assert.equal(t.gewinn(s), -995, 'Nachholen bringt keinen Vorteil');
+});
+test('Alles gesetzt: kein Verdoppeln, Teilen oder Versichern mehr; große Beträge gehen genau auf', () => {
+  const alles = (st, chips = 1000) => { const t = tisch(st); t.finde('a').chips = chips; t.finde('a').bekommen = chips; t.setzen('a', chips, true); return t; };
+  const t = alles('H8 HK K8 K2'); assert.deepEqual(t.view('a').zuege, ['ziehen', 'halten']); nein(() => t.zug('a', 'verdoppeln')); nein(() => t.zug('a', 'teilen'));
+  const g = alles('HA HK KK K9 K8', 123456780); assert.equal(g.phase, 'abrechnung'); assert.equal(g.finde('a').chips, 123456780 * 2.5); assert.equal(g.finde('a').ergebnis.netto, 185185170);
 });
 test('Mischen, wenn drei Viertel weg sind; leerer Stapel mitten in der Runde', () => {
   const t = new Tisch({ uhr: () => zeit }); t.kommen({ id: 'a', name: 'A', schluessel: 'a' }); let gemischt = 0; const da = () => t.stapel.length + t.ablage.length + t.bank.length + t.finde('a').haende.flatMap((h) => h.karten).length;

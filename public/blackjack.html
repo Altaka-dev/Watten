@@ -43,12 +43,15 @@
 
 <main id="tisch" hidden>
   <header class="bjkopf"><button id="btn-auf" type="button" class="rand">Aufhören</button><div><b id="runde-info"></b><span id="regel-info"></span></div><button id="btn-pause" type="button" class="rand">Pause</button></header>
-  <section id="bank" class="bank" aria-label="Bank"><div id="bank-karten" class="bankkarten"></div><div class="bankname"><span>Bank</span><b id="bank-wert" hidden></b></div></section>
-  <section class="bjmitte">
-    <div id="andere" class="andere" aria-label="Mitspieler"></div>
+  <div id="links" class="seite links" role="group" aria-label="Links von dir"></div>
+  <div class="tischmitte">
+    <section id="bank" class="bank" aria-label="Bank"><div id="bank-karten" class="bankkarten"></div><div class="bankname"><span>Bank</span><b id="bank-wert" hidden></b></div></section>
+    <section class="bjmitte">
     <div id="einladen" class="einladen" hidden><p>Du spielst gerade allein. Hol dir Leute dazu, sie können jederzeit einsteigen.</p><p class="ecode">Code <strong id="ein-code"></strong></p><div class="btns"><button id="btn-copy" type="button" class="btn">Einladungslink kopieren</button><button id="btn-ein-bot" type="button" class="btn">Bot dazusetzen</button></div></div>
     <p id="zuschauer" class="bjzuschauer"></p>
-  </section>
+    </section>
+  </div>
+  <div id="rechts" class="seite rechts" role="group" aria-label="Rechts von dir"></div>
   <section class="bjmein">
     <div id="meine" class="meine" aria-label="Deine Hand"></div>
     <div id="status" class="bjstatus"><span id="status-text" aria-live="polite"></span><span id="uhr" class="uhr" hidden></span></div>
