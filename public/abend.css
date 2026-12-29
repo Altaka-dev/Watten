@@ -15,7 +15,7 @@ body.abend:before{background:linear-gradient(#050b0db3,#050b0db3),url(img/start-
 @media(min-width:900px){.aschirm{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center}#stand{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}
 
 .abend .plaetze{gap:8px}.abend .platz .portrait,.abend .platz .leer{width:min(66px,100%)}.abend .codebox strong{font-size:46px}
-.spielwahl{--k:min(30%,200px);display:grid;grid-template-columns:repeat(3,minmax(0,200px));justify-content:center;gap:12px}
+.spielwahl{--k:min(30%,200px);display:grid;grid-template-columns:repeat(4,minmax(0,170px));justify-content:center;gap:12px}
 .spielwahl .kachel,.kachel.naechste{padding:8px 6px 10px;gap:6px;border-radius:18px;color:#fdf0cf;font:inherit;min-width:0;width:100%;align-content:start}
 .spielwahl .kachel{cursor:pointer}.spielwahl .kachel:disabled{cursor:default;transform:none}
 .spielwahl .aus{border-color:#8b816c;box-shadow:none}.spielwahl .aus .bild{filter:grayscale(1) brightness(.55)}
@@ -36,4 +36,5 @@ body.abend:before{background:linear-gradient(#050b0db3,#050b0db3),url(img/start-
 
 #dlg-avatar{width:min(780px,94vw)}#figuren h3{margin:16px 0 8px}
 .portrait.rund{aspect-ratio:1;border-radius:50%;overflow:visible}.portrait.rund i{inset:0;border-radius:50%;background:url(img/stiche-figuren.webp) 0 0/800% 500%}
-@media(max-width:560px){#tabelle.viele .je{display:none}#tabelle{font-size:17px}.abend .awahl{font-size:12px;hyphens:auto}.haken{font-size:13.5px;padding:3px 8px}.spielwahl{gap:8px}}
+@media(max-width:560px){#tabelle.viele .je{display:none}#tabelle{font-size:17px}.abend .awahl{font-size:12px;hyphens:auto}.haken{font-size:13.5px;padding:3px 8px}.spielwahl{gap:10px;grid-template-columns:repeat(2,minmax(0,190px))}}
+@media(min-width:561px) and (max-width:700px){.spielwahl{grid-template-columns:repeat(2,minmax(0,200px))}}

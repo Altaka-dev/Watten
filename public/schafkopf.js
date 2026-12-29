@@ -412,6 +412,7 @@ let safeTap = !!store.get('localStorage', 'watten-vertippschutz');
 
 function renderAll(events = []) {
   if (!state) return;
+  if (Abend.zeig(state)) return; // Spieleabend: gleich geht es los
   renderClaims();
   if (!state.game) { document.title = 'Schafkopf'; for (const d of ['dlg-runde', 'dlg-verlauf']) if ($(d).open) $(d).close(); show('lobby'); renderLobby(); return; }
   show('tisch');
@@ -644,7 +645,8 @@ function renderRunde() {
   const row = el('div', 'btns'), kn = (x, c, fn) => { const q = el('button', 'btn ' + c, x); q.onclick = fn; row.append(q); return q; };
   const erkl = [grund, rech, ...(wer ? [el('p', 'zahlt', wer)] : [])];
   d.replaceChildren(kopf, ...(over ? [t, ...erkl] : [...erkl, t]), bl); // am Schluss der Partie steht der Endstand oben
-  if (over) {
+  if (over && state.abend) { const punkte = el('div'); t.after(punkte); Abend.ende(state, punkte, kn, send, lock); kn('Verlauf', '', openVerlauf); }
+  else if (over) {
     const yes = state.votes.includes(me), fehlt = state.players.filter((q, i) => !q.bot && !q.standin && !state.votes.includes(i)).map((q) => q.name);
     kn(yes ? `Warte auf ${liste(fehlt)}` : 'Revanche', 'primary', () => { lock(); send({ type: 'rematch' }); }).disabled = yes;
     if (!yes && state.votes.length) d.append(el('p', 'tally', `${liste(state.votes.map((i) => nm(i)))} ${state.votes.length > 1 ? 'wollen' : 'will'} eine Revanche.`));

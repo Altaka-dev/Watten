@@ -121,7 +121,7 @@ Rundenwerte, der Abstand für Gestrichen und die Bummerl-Voreinstellung stehen o
 
 ## Spieleabend, letzter Stich und App-Symbol
 
-- Der Spieleabend steht in `abend/raum.js` (Server), `public/abend.*` (Seite) und `public/abend-regeln.js` (Spiele, Auswahl, Punkte). Der Erste bekommt 3 Punkte, der Zweite 2, der Dritte 1, der Letzte keinen.
+- Der Spieleabend steht in `abend/raum.js` (Server), `public/abend.*` (Seite) und `public/abend-regeln.js` (Spiele, Auswahl, Punkte). Dabei sind Watten, Schwimmen, das Stich-Ansage-Spiel und Schafkopf (nur zu viert, es zählt der Endstand). Der Erste bekommt 3 Punkte, der Zweite 2, der Dritte 1, der Letzte keinen.
 - `public/gemeinsam.js` gehört zu allen drei Spielen: Wechsel zwischen den Spielen und das Fenster „Letzter Stich“.
 - Das App-Symbol liegt in `public/img/app-….png`, Name und Farben der App in `public/app.webmanifest`.
 
