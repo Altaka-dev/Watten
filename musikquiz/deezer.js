@@ -8,7 +8,7 @@ const nummern = new Map(); // Lied -> Nummer bei Deezer
 
 const glatt = (s) => String(s).toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'`´]/g, '').replace(/&/g, ' und ').replace(/[^a-z0-9]+/g, ' ').trim();
 const kern = (t) => glatt(String(t).replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')) || glatt(t); // ohne Klammern
-const FALSCH = /\b(karaoke|cover|tribute|instrumental|remix|mix|live|sped|slowed|nightcore|acoustic|akustik|unplugged|demo|version originally|made famous|style of|8d|rework|edit|re recorded|rerecorded|medley|neuaufnahme|mtv|ponte|re recording|orchestral|orchester|piano|20(1[6-9]|2\d) version|2022)\b/;
+const FALSCH = /\b(karaoke|cover|tribute|instrumental|remix|rmx|mix|live|sped|slowed|nightcore|acoustic|akustik|unplugged|demo|version originally|made famous|style of|8d|rework|edit|re recorded|rerecorded|medley|neuaufnahme|mtv|ponte|re recording|orchestral|orchester|piano|20(1[6-9]|2\d) version|2022)\b/;
 const ERLAUBT = /\b((radio|single|vocal|party|original|7|album) )+(mix|edit|version)\b/g; // gewöhnliche Fassungen
 
 /** Wie gut passt ein Treffer? 0: gar nicht */

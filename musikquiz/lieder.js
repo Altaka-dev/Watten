@@ -23,7 +23,6 @@ Rocket Man|Elton John|1972|pop
 Daddy Cool|Boney M.|1976|pop dance
 Rasputin|Boney M.|1978|pop dance
 I Will Survive|Gloria Gaynor|1978|pop dance
-Y.M.C.A.|Village People|1978|pop dance
 September|Earth, Wind & Fire|1978|pop dance
 Go Your Own Way|Fleetwood Mac|1976|rock
 Dreams|Fleetwood Mac|1977|rock pop
@@ -94,7 +93,6 @@ Sternenhimmel|Hubert Kah|1982|deutsch pop
 Fürstenfeld|S.T.S.|1984|deutsch party
 Hier kommt Alex|Die Toten Hosen|1988|deutsch rock
 Westerland|Die Ärzte|1988|deutsch rock
-Walk This Way|Run-D.M.C.|1986|hiphop rock
 Straight Outta Compton|N.W.A|1988|hiphop
 Smells Like Teen Spirit|Nirvana|1991|rock
 Come as You Are|Nirvana|1991|rock

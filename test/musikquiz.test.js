@@ -39,7 +39,7 @@ test('Deezer: Original vor Remix, Cover und Karaoke', () => {
   assert.ok(guete(t('Bohemian Rhapsody (Remastered 2011)', 'Queen'), l) > 5);
   for (const [a, b] of [['Bohemian Rhapsody (Karaoke Version)', 'Queen'], ['Bohemian Rhapsody', 'Karaoke Hits'], ['Bohemian Rhapsody', 'Queen Tribute Band'], ['Bohemian Rhapsody (2017 Acoustic)', 'Queen'], ['Bohemian Rhapsody (Neuaufnahme)', 'Queen']]) assert.equal(guete(t(a, b), l), 0, `${a} / ${b}`);
   assert.ok(guete(t('Bohemian Rhapsody (Radio Mix)', 'Queen'), l) > 5);
-  assert.equal(guete(t('Walk This Way (Remix)', 'MØ'), LIEDER.find((x) => x.titel === 'Walk This Way')), 0);
+  assert.equal(guete(t('Walk This Way (Remix)', 'MØ'), { id: 'x', titel: 'Walk This Way', interpret: 'Run-D.M.C.' }), 0);
   assert.ok(guete(t('Bohemian Rhapsody', 'Queen'), l) > guete(t('Bohemian Rhapsody (Live Aid)', 'Queen', 'Live'), l));
 });
 

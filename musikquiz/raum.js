@@ -147,17 +147,18 @@ module.exports = ({ Room, UserError, send }) => {
 
     /** Sucht das nächste Lied, zu dem es einen Ausschnitt gibt. */
     async holen(g) {
-      let fehler = 0;
+      let fehler = 0, lied = null;
       for (;;) {
-        const lied = g.ziehen();
+        lied ??= g.ziehen();
         if (!lied) return null;
         try {
           const media = await Deezer.finde(lied);
           if (media) return { lied, media };
-          console.log('Musikquiz, kein Ausschnitt:', lied.id);
+          console.log('Musikquiz, kein Ausschnitt:', lied.id); lied = null;
         } catch (e) {
           console.error('Musikquiz, Deezer:', lied.id, e.message);
-          if (++fehler >= 3) return { fehler: true };
+          if (++fehler >= 5 || this.game !== g) return { fehler: true };
+          await new Promise((r) => setTimeout(r, 1500 * TEMPO)); // meist nur kurz zu viele Anfragen, dann dasselbe Lied noch einmal
         }
       }
     }
