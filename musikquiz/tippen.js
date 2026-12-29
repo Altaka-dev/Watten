@@ -1,7 +1,8 @@
 'use strict';
 /*
- * Erkennt getippte Titel und Interpreten, und zwar kulant: Groß und klein, Umlaute, Satzzeichen, Klammern, „the“ und „feat.“
- * sind egal, Tippfehler erlaubt, und ein gut erkennbarer Teil reicht („teen spirit“, „grönemeyer“, „chilli peppers“).
+ * Erkennt getippte Titel und Interpreten, und zwar etwas kulant: Groß und klein, Umlaute, Satzzeichen, Klammern, „the“ und „feat.“
+ * sind egal, und einzelne Tippfehler sind erlaubt. Beim Titel muss fast alles dastehen, beim Interpreten reicht der
+ * Nachname oder der größere hintere Teil vom Bandnamen („grönemeyer“, „chilli peppers“, aber nicht „peppers“).
  */
 const { LIEDER } = require('./lieder');
 const FUELL = new Set(['the', 'der', 'die', 'das', 'a', 'an', 'and', 'und', 'of', 'feat', 'ft', 'featuring', 'with', 'by', 'von', 'ein', 'eine', 'dj', 'mc']);
@@ -26,7 +27,7 @@ function abstand(a, b, max) {
   }
   return v[b.length];
 }
-const erlaubt = (n) => (n <= 3 ? 0 : n <= 7 ? 1 : n <= 11 ? 2 : n <= 15 ? 3 : Math.floor(n / 5)); // so viele Tippfehler sind drin
+const erlaubt = (n) => (n <= 4 ? 0 : n <= 9 ? 1 : n <= 16 ? 2 : 3); // so viele Tippfehler sind drin
 const aehnlich = (a, b) => { const x = laut(a), y = laut(b), m = erlaubt(Math.min(x.length, y.length)); return x === y || (m > 0 && abstand(x, y, m) <= m); };
 const zusammen = (l) => l.join('');
 
@@ -57,11 +58,11 @@ function titelStimmt(eingabe, titel) {
     const w = worte(form); if (!w.length || (form !== titel && zusammen(w).length < 4)) continue;
     if (enthalten(ein, w) || enthalten(ohneFuell(ein), ohneFuell(w))) return true;
   }
-  // Ein erkennbarer Teil reicht: die Hälfte vom Titel und mindestens zwei Wörter, oder ein Wort, das fast den ganzen Titel ausmacht
+  // Ein kleines Wort darf fehlen, mindestens drei Viertel vom Titel müssen aber dastehen
   const w = ohneFuell(worte(aussen)), alle = zusammen(w).length, treffer = w.filter((x) => ein.some((e) => aehnlich(e, x)));
   const anteil = zusammen(treffer).length / (alle || 1), stark = treffer.filter((x) => !KLEIN.has(x));
   const e = ohneFuell(ein), passend = e.filter((x) => w.some((y) => aehnlich(x, y))).length / e.length; // und die Eingabe darf nicht hauptsächlich etwas anderes sein
-  return stark.length > 0 && passend >= 0.6 && ((treffer.length >= 2 && anteil >= 0.5) || anteil >= 0.72);
+  return stark.length > 0 && passend >= 0.75 && anteil >= 0.75;
 }
 
 function interpretStimmt(eingabe, interpret) {
@@ -73,8 +74,7 @@ function interpretStimmt(eingabe, interpret) {
     if (!w.length || (form !== interpret && zusammen(o).length < 3)) continue;
     if (enthalten(ein, w) || enthalten(ohneFuell(ein), o)) return true;
     if (w.length >= 3 && zusammen(ein) === w.map((x) => x[0]).join('')) return true; // RHCP, SOAD
-    for (let i = 1; i < o.length; i++) { const ende = o.slice(i); if ((ende.length > 1 || ende[0].length >= 5 || (o.length === 2 && ende[0].length >= 4)) && aehnlich(zusammen(e), zusammen(ende))) return true; } // Nachname oder Ende vom Bandnamen
-    if (o.length >= 3 && aehnlich(zusammen(e), zusammen(o.slice(0, 2))) && zusammen(o.slice(0, 2)).length >= 8) return true;
+    for (let i = 1; i < o.length; i++) { const ende = o.slice(i), n = zusammen(ende).length; if ((o.length === 2 ? n >= 5 : ende.length > 1 && n >= zusammen(o).length / 2) && aehnlich(zusammen(e), zusammen(ende))) return true; } // Nachname oder Ende vom Bandnamen
   }
   return false;
 }

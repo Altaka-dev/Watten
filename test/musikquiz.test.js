@@ -46,10 +46,10 @@ test('Deezer: Original vor Remix, Cover und Karaoke', () => {
 
 test('Tippen: kulant bei Schreibfehlern und Teilen, streng bei anderen Liedern und Interpreten', () => {
   const { titelStimmt: t, interpretStimmt: i } = require('../musikquiz/tippen');
-  for (const [a, b] of [['teen spirit', 'Smells Like Teen Spirit'], ['queen bohemian rapsody', 'Bohemian Rhapsody'], ['sweet dreams', 'Sweet Dreams (Are Made of This)'], ['ueber den wolken', 'Über den Wolken'], ['luftballons', '99 Luftballons'], ['ymca', 'Y.M.C.A.'], ['bad', 'Bad']]) assert.ok(t(a, b), `${a} = ${b}`);
-  for (const [a, b] of [['bat', 'Bad'], ['i want to break free', 'I Want It That Way'], ['love', 'Love Story'], ['', 'Bad'], ["Don't Stop", "Don't Stop Me Now"]]) assert.ok(!t(a, b), `${a} != ${b}`);
+  for (const [a, b] of [['smels like teen spirit', 'Smells Like Teen Spirit'], ['atemlos durch nacht', 'Atemlos durch die Nacht'], ['queen bohemian rapsody', 'Bohemian Rhapsody'], ['sweet dreams', 'Sweet Dreams (Are Made of This)'], ['ueber den wolken', 'Über den Wolken'], ['luftballons', '99 Luftballons'], ['ymca', 'Y.M.C.A.'], ['bad', 'Bad']]) assert.ok(t(a, b), `${a} = ${b}`);
+  for (const [a, b] of [['bat', 'Bad'], ['teen spirit', 'Smells Like Teen Spirit'], ['another brick', 'Another Brick in the Wall'], ['atemlos', 'Atemlos durch die Nacht'], ['i want to break free', 'I Want It That Way'], ['love', 'Love Story'], ['', 'Bad'], ["Don't Stop", "Don't Stop Me Now"]]) assert.ok(!t(a, b), `${a} != ${b}`);
   for (const [a, b] of [['gronemeyer', 'Herbert Grönemeyer'], ['chilli peppers', 'Red Hot Chili Peppers'], ['rhcp', 'Red Hot Chili Peppers'], ['acdc', 'AC/DC'], ['guns and roses', "Guns N' Roses"], ['pink', 'P!nk'], ['aerzte', 'Die Ärzte'], ['the beatels', 'The Beatles'], ['macklemore', 'Macklemore & Ryan Lewis']]) assert.ok(i(a, b), `${a} = ${b}`);
-  for (const [a, b] of [['pink', 'Pink Floyd'], ['michael', 'Michael Jackson'], ['queen', 'Freddy Quinn'], ['billy joel', 'Billy Idol'], ['the', 'The Who']]) assert.ok(!i(a, b), `${a} != ${b}`);
+  for (const [a, b] of [['pink', 'Pink Floyd'], ['peppers', 'Red Hot Chili Peppers'], ['red hot', 'Red Hot Chili Peppers'], ['abbo', 'ABBA'], ['michael', 'Michael Jackson'], ['queen', 'Freddy Quinn'], ['billy joel', 'Billy Idol'], ['the', 'The Who']]) assert.ok(!i(a, b), `${a} != ${b}`);
   for (const l of LIEDER) assert.ok(t(l.titel, l.titel) && i(l.interpret, l.interpret), l.id);
 });
 test('Tippen: jeder für sich und der Schnellste', () => {
