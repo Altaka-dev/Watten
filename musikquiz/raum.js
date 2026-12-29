@@ -186,7 +186,7 @@ module.exports = ({ Room, UserError, send }) => {
           console.log('Musikquiz, kein Ausschnitt:', lied.id); lied = null;
         } catch (e) {
           console.error('Musikquiz, Deezer:', lied.id, e.message);
-          if (++fehler >= 5 || this.game !== g) return { fehler: true };
+          if (++fehler >= 9 || this.game !== g) return { fehler: true };
           await new Promise((r) => setTimeout(r, 1500 * TEMPO)); // meist nur kurz zu viele Anfragen, dann dasselbe Lied noch einmal
         }
       }
