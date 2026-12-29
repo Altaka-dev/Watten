@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120b2b">
+<meta name="description" content="Musikquiz: Lied hören, mit Freunden um die Wette raten.">
+<meta property="og:site_name" content="Kartenrunde">
+<meta property="og:title" content="Musikquiz">
+<meta property="og:description" content="Lied hören, mit Freunden um die Wette raten.">
+<title>Musikquiz</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%23241650'/><circle cx='12' cy='12' r='9' fill='%230b0716'/><circle cx='12' cy='12' r='6.500' fill='none' stroke='%23ffffff40'/><circle cx='12' cy='12' r='3.600' fill='%23ff5d73'/><circle cx='12' cy='12' r='.9' fill='%23fff'/></svg>">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/img/app-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kartenrunde">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="schwimmen.css">
+<link rel="stylesheet" href="start.css">
+<link rel="stylesheet" href="musikquiz.css">
+</head>
+<body class="quiz">
+<div class="ecke">
+  <button id="btn-person" type="button" aria-label="Konto"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.200"/><path d="M4 20.500c0-5 3.500-7.500 8-7.500s8 2.500 8 7.500z"/></svg></button>
+</div>
+<main id="home" class="screen">
+  <div class="platte klein" aria-hidden="true"><i></i></div>
+  <h1>Musikquiz</h1>
+  <p class="lead">Ein Ausschnitt läuft, alle raten gleichzeitig. Wer kennt die meisten Lieder?</p>
+  <div class="sheet">
+  <button id="btn-resume" class="btn primary wide" hidden></button>
+  <form id="form-home" autocomplete="off">
+    <div id="gast"><label for="in-name">Dein Name</label>
+    <input id="in-name" maxlength="16" required placeholder="Zum Beispiel Vroni">
+    <button type="button" id="btn-login" class="btn quiet">Mit PIN anmelden</button></div>
+    <p id="angemeldet" hidden>Du spielst als <strong id="home-name"></strong></p>
+    <button type="submit" id="btn-create" class="btn primary wide" value="create">Quiz aufmachen</button>
+    <div class="or">oder bei einem Quiz mitmachen</div>
+    <label for="in-code">Einladungscode</label>
+    <div class="row"><input id="in-code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" spellcheck="false">
+    <button type="submit" id="btn-join" class="btn" value="join">Beitreten</button></div>
+  </form>
+  <p id="home-msg" class="msg" role="alert"></p>
+  <a class="btn quiet anderes" href="/">Anderes Spiel wählen</a>
+  </div>
+</main>
+
+<main id="lobby" class="qschirm" hidden>
+  <section class="qspalte">
+    <h2>Wer rät mit?</h2>
+    <div class="codebox"><span>Einladungscode</span><strong id="lobby-code"></strong><button id="btn-copy" type="button" class="btn">Einladungslink kopieren</button></div>
+    <ul id="leute" class="qleute"></ul>
+    <button id="btn-figur" type="button" class="btn quiet">Meine Figur ändern</button>
+  </section>
+  <section class="qspalte">
+    <h2>Welche Musik?</h2>
+    <div class="wahlreihe"><h3 id="l-jz">Jahrzehnt</h3><div id="w-jahrzehnte" class="chips" role="group" aria-labelledby="l-jz"></div></div>
+    <div class="wahlreihe"><h3 id="l-ge">Genre</h3><div id="w-genres" class="chips" role="group" aria-labelledby="l-ge"></div></div>
+    <p id="menge" class="menge" aria-live="polite"></p>
+    <div class="wahlreihe"><h3 id="l-mo">So wird geraten</h3><div id="w-modus" class="chips" role="group" aria-labelledby="l-mo"></div></div>
+    <div class="zweier">
+      <div class="wahlreihe"><h3 id="l-an">Lieder</h3><div id="w-anzahl" class="chips" role="group" aria-labelledby="l-an"></div></div>
+      <div class="wahlreihe"><h3 id="l-ze">Sekunden zum Raten</h3><div id="w-zeit" class="chips" role="group" aria-labelledby="l-ze"></div></div>
+    </div>
+    <button id="btn-start" type="button" class="btn primary wide">Quiz starten</button>
+    <p id="lobby-msg" class="msg" role="status"></p>
+    <button id="btn-leave" type="button" class="btn quiet">Tisch verlassen</button>
+  </section>
+</main>
+
+<main id="spiel" hidden>
+  <header class="qkopf"><b id="nr"></b><div><button id="btn-stumm" type="button" class="qtool"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wellen" d="M16 9c1.500 1.500 1.500 4.500 0 6M18.500 6.500c3 3 3 8 0 11"/><path class="kreuz" d="M16.500 9.500l5 5M21.500 9.500l-5 5"/></svg></button><button id="btn-menu" type="button" class="qtool" aria-label="Menü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></header>
+  <section id="buehne" class="buehne">
+    <div id="platte" class="platte"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48"/><circle id="ring" cx="50" cy="50" r="48" pathLength="100"/></svg><i id="cover"></i><span id="sek"></span></div>
+    <div id="text" class="qtext" aria-live="polite"></div>
+  </section>
+  <section id="eingabe" class="eingabe"></section>
+  <ul id="stand" class="qstand" aria-label="Punktestand"></ul>
+</main>
+
+<main id="schluss" class="qschirm eine" hidden>
+  <section class="qspalte"><h2 id="s-titel"></h2><ol id="s-liste" class="sliste"></ol><div class="btns" id="s-knoepfe"></div></section>
+</main>
+
+<button id="ton-an" type="button" class="btn primary" hidden>Hier tippen, damit du die Musik hörst</button>
+<div id="toast" role="status"></div>
+<div id="offline" hidden>Verbindung unterbrochen. Ich verbinde dich wieder …</div>
+<dialog id="dlg-avatar"><h2>Wähl deine Figur</h2><div id="figuren" class="avatars"></div><form method="dialog"><button class="btn primary wide">Fertig</button></form></dialog>
+<dialog id="dlg-menu"><h2>Menü</h2>
+  <p>Einladungscode <strong id="menu-code"></strong>. Wer später kommt, kann jederzeit einsteigen.</p>
+  <label for="laut">Lautstärke der Musik auf diesem Gerät</label><input type="range" id="laut" min="0" max="100">
+  <p class="small">Sitzt ihr im selben Raum? Dann schaltet den Ton oben mit dem Lautsprecher auf allen Geräten außer einem aus.</p>
+  <div class="stack"><button id="btn-copy2" type="button" class="btn">Einladungslink kopieren</button><button id="btn-lobby" type="button" class="btn">Quiz abbrechen und zurück zur Auswahl</button><button id="btn-leave2" type="button" class="btn">Tisch verlassen</button></div>
+  <form method="dialog"><button class="btn primary wide">Weiterspielen</button></form>
+</dialog>
+<dialog id="dlg-login"><h2>Name und PIN</h2>
+  <p>Mit der PIN gehört der Name dir, und deine Statistik zählt auf jedem Gerät. Auf diesem Gerät brauchst du sie nur einmal.</p>
+  <form id="form-login" class="konto">
+    <label for="lg-name">Name</label><input id="lg-name" maxlength="16" required autocomplete="username">
+    <label for="lg-pin">PIN, vier Ziffern</label><input id="lg-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern" aria-describedby="lg-hint">
+    <p id="lg-hint" class="small">Nimm nicht die PIN von deiner Bankkarte oder deinem Handy.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn primary wide" value="anmelden">Anmelden</button>
+    <button type="submit" class="btn wide" value="neu">Zum ersten Mal hier: Name neu anlegen</button>
+    <button type="button" class="btn quiet zu">Abbrechen</button>
+  </form>
+</dialog>
+<dialog id="dlg-konto"><h2>Dein Konto</h2>
+  <p>Du spielst als <strong id="konto-name"></strong>. Das gilt für alle Spiele.</p>
+    <form id="form-name" class="konto">
+    <label for="kt-name">Name</label><div class="row"><input id="kt-name" maxlength="16" required autocomplete="off"><button type="submit" class="btn">Ändern</button></div>
+    <p class="kmsg" role="alert"></p>
+  </form>
+  <details><summary>PIN ändern</summary><form id="form-pin" class="konto">
+    <label for="kt-alt">Alte PIN</label><input id="kt-alt" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="current-password" title="Vier Ziffern">
+    <label for="kt-neu">Neue PIN</label><input id="kt-neu" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password" title="Vier Ziffern">
+    <p class="small">Deine anderen Geräte müssen sich danach neu anmelden.</p>
+    <p class="kmsg" role="alert"></p>
+    <button type="submit" class="btn">PIN ändern</button>
+  </form></details>
+  <div class="stack"><button id="btn-abmelden" class="btn">Auf diesem Gerät abmelden</button><button type="button" class="btn quiet zu">Schließen</button></div>
+</dialog>
+<script src="zeichen.js"></script>
+<script src="musikquiz-regeln.js"></script>
+<script src="figuren.js"></script>
+<script src="klang.js"></script>
+<script src="konto.js"></script>
+<script src="musikquiz.js"></script>
+</body>
+</html>

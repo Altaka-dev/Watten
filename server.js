@@ -26,7 +26,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
 };
 
-const SEITEN = { '/': '/start.html', '/watten': '/index.html', '/schwimmen': '/schwimmen.html', '/stiche': '/stiche.html', '/schafkopf': '/schafkopf.html', '/blackjack': '/blackjack.html', '/abend': '/abend.html' };
+const SEITEN = { '/': '/start.html', '/watten': '/index.html', '/schwimmen': '/schwimmen.html', '/stiche': '/stiche.html', '/schafkopf': '/schafkopf.html', '/blackjack': '/blackjack.html', '/musikquiz': '/musikquiz.html', '/abend': '/abend.html' };
 
 /** Welche eigenen Kartenbilder liegen schon im Ordner? Für die andern zeigt der Browser den Platzhalter. */
 function kartenbilder(res) {
@@ -754,7 +754,9 @@ const StichRaum = require('./stiche/raum')({ SchwimmRaum, UserError, Store, isBo
 const SchafkopfRaum = require('./schafkopf/raum')({ StichRaum, UserError, Store, isBot, BOT_TAKEOVER });
 /** Offene Tische für Blackjack: Kommen und Gehen jederzeit, kein gemeinsamer Start */
 const BlackjackRaum = require('./blackjack/raum')({ Room, UserError, Store, send });
-const RAEUME = { watten: Room, schwimmen: SchwimmRaum, stiche: StichRaum, schafkopf: SchafkopfRaum, blackjack: BlackjackRaum };
+/** Musikquiz: alle raten gleichzeitig, die Ausschnitte kommen von Deezer */
+const QuizRaum = require('./musikquiz/raum')({ Room, UserError, send });
+const RAEUME = { watten: Room, schwimmen: SchwimmRaum, stiche: StichRaum, schafkopf: SchafkopfRaum, blackjack: BlackjackRaum, musikquiz: QuizRaum };
 Object.assign(Abend, require('./abend/raum')({ SchwimmRaum, UserError, Store, send, RAEUME }));
 RAEUME.abend = Abend.AbendRaum;
 /** Welches Spiel wollte der Browser? Ältere und Watten-Seiten schicken nichts mit. */
@@ -967,4 +969,5 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
   });
 }
 
+if (process.env.LIEDER_PRUEFEN) require('./musikquiz/pruefen')(); // schreibt ins Protokoll, welche Lieder Deezer nicht hat
 server.listen(PORT, () => console.log(`Watten läuft auf http://localhost:${PORT}`));

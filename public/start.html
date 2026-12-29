@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="start.css">
 <script>
 // Wer mitten in einer Partie neu lädt, landet gleich wieder am Tisch
-for (const spiel of ['watten', 'schwimmen', 'stiche', 'schafkopf', 'blackjack', 'abend']) { try { if (sessionStorage.getItem(spiel)) { location.replace('/' + spiel); break; } } catch { /* privat */ } }
+for (const spiel of ['watten', 'schwimmen', 'stiche', 'schafkopf', 'blackjack', 'musikquiz', 'abend']) { try { if (sessionStorage.getItem(spiel)) { location.replace('/' + spiel); break; } } catch { /* privat */ } }
 </script>
 </head>
 <body class="start">
@@ -49,6 +49,10 @@ for (const spiel of ['watten', 'schwimmen', 'stiche', 'schafkopf', 'blackjack', 
     </a>
     <a class="kachel k-blackjack" href="/blackjack">
       <span class="bild"><span class="karten franz" data-karten="KK PA HD" aria-hidden="true"></span><strong class="name">Blackjack</strong></span>
+      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+    </a>
+    <a class="kachel k-musikquiz" href="/musikquiz">
+      <span class="bild"><span class="scheibe" aria-hidden="true"></span><strong class="name">Musikquiz</strong></span>
       <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
     </a>
   </div>

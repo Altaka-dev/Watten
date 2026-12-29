@@ -8,7 +8,7 @@ body.start:before{background:url(img/start-hintergrund.webp) center/cover}
 .ecke button:hover{background:#1c2a24}.ecke svg{display:block;width:100%;height:100%;fill:currentColor}
 .ecke .da:after{content:"";position:absolute;margin:-10px 0 0 10px;width:12px;height:12px;border-radius:50%;background:#6fd07c;border:2px solid #0a0f12}
 
-.kacheln{--k:min(17.4vw,45dvh,360px);display:grid;grid-template-columns:repeat(5,var(--k));gap:calc(var(--k)*.07)}
+.kacheln{--k:min(14.6vw,45dvh,320px);display:grid;grid-template-columns:repeat(6,var(--k));gap:calc(var(--k)*.07)}
 .kachel{position:relative;display:grid;justify-items:center;gap:calc(var(--k)*.04);padding:calc(var(--k)*.04) calc(var(--k)*.03) calc(var(--k)*.055);border-radius:calc(var(--k)*.095);border:3px solid #d5a550;color:#fdf0cf;text-decoration:none;touch-action:manipulation;
   background:radial-gradient(120% 90% at 50% 20%,#123421,#07170d);box-shadow:inset 0 0 0 1px #6b4715,0 0 0 1px #6b4715,0 12px 30px #000b;transition:transform .15s,border-color .15s}
 .k-stiche{background:radial-gradient(120% 90% at 50% 20%,#241a44,#0d0a18)}
@@ -24,7 +24,9 @@ body.start:before{background:url(img/start-hintergrund.webp) center/cover}
 .k-watten .name{width:90%}.k-schwimmen .name{width:93%}.k-stiche .name{width:66%}
 .k-schafkopf{background:radial-gradient(120% 90% at 50% 20%,#4a1c16,#160706)}
 .k-blackjack{background:radial-gradient(120% 90% at 50% 20%,#2a2a33,#0b0b10)}
-.k-schafkopf strong.name,.k-blackjack strong.name{font-size:21cqw;bottom:1cqw;padding:.02em 0 .12em;background:linear-gradient(#fff3c9 12%,#eec266 48%,#a9691f 78%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 .5cqw .3cqw #1a0805) drop-shadow(0 0 1.6cqw #1a0805) drop-shadow(0 0 1cqw #000)}
+.k-schafkopf strong.name,.k-blackjack strong.name,.k-musikquiz strong.name{font-size:21cqw;bottom:1cqw;padding:.02em 0 .12em;background:linear-gradient(#fff3c9 12%,#eec266 48%,#a9691f 78%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 .5cqw .3cqw #1a0805) drop-shadow(0 0 1.6cqw #1a0805) drop-shadow(0 0 1cqw #000)}
+.k-musikquiz{background:radial-gradient(120% 90% at 50% 20%,#43277f,#120b2b)}
+.scheibe{left:50%;top:1cqw;width:56cqw;aspect-ratio:1;margin-left:-28cqw;border-radius:50%;box-shadow:0 1.2cqw 3cqw #000a;background:radial-gradient(circle,#fff 0 3%,#ff5d73 3.5% 32%,#0000 33%),conic-gradient(from 20deg,#fff0,#ffffff38 8%,#fff0 16% 50%,#ffffff30 58%,#fff0 66%),repeating-radial-gradient(circle,#0c0818 0 1.6cqw,#1d1533 1.6cqw 1.9cqw)}
 strong.name{width:100%!important;text-align:center;font:700 19cqw/1 Gotisch,serif;color:#f3cf85;text-shadow:0 2px 4px #000}
 .welle{z-index:4;width:96%;left:2%;bottom:20cqw}
 .hut{z-index:4;width:36%;left:2%;bottom:14cqw;transform:rotate(-6deg)}.uhr{z-index:4;width:14%;right:3%;bottom:4cqw}

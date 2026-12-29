@@ -32,7 +32,7 @@ Einer öffnet die Adresse, macht einen Tisch auf und schickt den Einladungslink 
 
 ## Mehrere Spiele, eine Adresse
 
-Auf der Startseite wählt man **Watten**, **Schwimmen**, das **Stich-Ansage-Spiel**, **Schafkopf** oder **Blackjack**. Name, PIN und Figur gelten für alle, die Statistik ist getrennt. Einladungslinks führen immer gleich zum richtigen Spiel. Bei Schwimmen spielen zwei bis acht Leute. Leere Plätze am Tisch fallen beim Start einfach weg, oder der Gastgeber setzt Bots dazu.
+Auf der Startseite wählt man **Watten**, **Schwimmen**, das **Stich-Ansage-Spiel**, **Schafkopf**, **Blackjack** oder das **Musikquiz**. Name, PIN und Figur gelten für alle, die Statistik ist getrennt. Einladungslinks führen immer gleich zum richtigen Spiel. Bei Schwimmen spielen zwei bis acht Leute. Leere Plätze am Tisch fallen beim Start einfach weg, oder der Gastgeber setzt Bots dazu.
 
 ## Gut zu wissen
 
@@ -61,6 +61,8 @@ Node.js von https://nodejs.org installieren, im Ordner `watten` ein Terminal öf
 - **Absprache zum Stich:** Die Sätze, die Dauer der Sprechblase und die Pause stehen in `public/zeichen.js` bei `STICH`.
 - **Kartendesigns:** Das Freunde-Deck liegt in `public/img/runde/`, gleiche Dateinamen wie das klassische, Verhältnis 340 zu 600. Name, Reihenfolge und die Ansagen beim Legen (Tiger, Flo, Mika) stehen in `public/cards.js` bei `DECKS`. Rückseite und Weli kommen vom klassischen Deck.
 - **Kartenbilder, Tisch und Tafel:** `public/img/`. Gleicher Dateiname, dann wird das Bild ersetzt. Zähl danach in `public/cards.js` das `V` hoch, damit alle sofort die neuen Karten sehen.
+
+- **Musikquiz:** Die Lieder stehen in `musikquiz/lieder.js`, eine Zeile je Lied. Genres, Zeiten und Punkte stehen in `public/musikquiz-regeln.js`. Die Ausschnitte kommen direkt von Deezer, gespeichert wird kein Ton. Setzt man bei Render die Variable `LIEDER_PRUEFEN` auf `1`, steht nach dem Start im Protokoll, zu welchen Liedern Deezer nichts hat.
 
 ## Partien und Statistik dauerhaft speichern (Neon, kostenlos)
 
