@@ -24,12 +24,12 @@ Love Me Tender|Elvis Presley|p1
 Blueberry Hill|Fats Domino|p2
 Heimweh|Freddy Quinn|dw3
 Be-Bop-A-Lula|Gene Vincent|r3
+Banana Boat (Day-O)|Harry Belafonte|p1
 I Walk the Line|Johnny Cash|r2
 # 1957
 That'll Be the Day|Buddy Holly|r3
 All Shook Up|Elvis Presley|r2
 Jailhouse Rock|Elvis Presley|r1
-Banana Boat (Day-O)|Harry Belafonte|p1
 Great Balls of Fire|Jerry Lee Lewis|r1
 Diana|Paul Anka|p2
 Bye Bye Love|The Everly Brothers|p3
@@ -72,6 +72,7 @@ Return to Sender|Elvis Presley|p2
 The Loco-Motion|Little Eva|p2
 Love Me Do|The Beatles|pr2
 # 1963
+Harlem Shuffle|Bob & Earl|p3
 Blowin' in the Wind|Bob Dylan|r1
 Junge, komm bald wieder|Freddy Quinn|d2
 Ich will 'nen Cowboy als Mann|Gitte Hænning|dw2
@@ -119,6 +120,7 @@ Get Off of My Cloud|The Rolling Stones|r2
 My Generation|The Who|r2
 # 1966
 Sunny|Bobby Hebb|p2
+For What It's Worth|Buffalo Springfield|r3
 Strangers in the Night|Frank Sinatra|p1
 Hundert Mann und ein Befehl|Freddy Quinn|d3
 Black Is Black|Los Bravos|p3
@@ -139,7 +141,6 @@ Merci, Chérie|Udo Jürgens|d1
 # 1967
 Respect|Aretha Franklin|p1
 Massachusetts|Bee Gees|p2
-For What It's Worth|Buffalo Springfield|r3
 Sunshine of Your Love|Cream|r2
 Somebody to Love|Jefferson Airplane|r2
 White Rabbit|Jefferson Airplane|r2
@@ -165,7 +166,6 @@ Brown Eyed Girl|Van Morrison|pr1
 # 1968
 Words|Bee Gees|p2
 Piece of My Heart|Big Brother & The Holding Company|r2
-Harlem Shuffle|Bob & Earl|p3
 Hush|Deep Purple|r2
 Son of a Preacher Man|Dusty Springfield|p1
 Du sollst nicht weinen|Heintje|d3
@@ -195,7 +195,6 @@ In the Ghetto|Elvis Presley|p1
 Suspicious Minds|Elvis Presley|p1
 My Way|Frank Sinatra|p1
 Heidschi Bumbeidschi|Heintje|d3
-Je t'aime... moi non plus|Jane Birkin|p1
 Whole Lotta Love|Led Zeppelin|r1
 Sweet Caroline|Neil Diamond|pw1
 Dein schönstes Geschenk|Roy Black|d3
@@ -492,7 +491,6 @@ Breaking the Law|Judas Priest|r1
 Living After Midnight|Judas Priest|r2
 Celebration|Kool & The Gang|ptw1
 Ace of Spades|Motörhead|r1
-Hallo Klaus (I wui nur zruck)|Nickerbocker|dw3
 Xanadu|Olivia Newton-John|p2
 Enola Gay|Orchestral Manoeuvres in the Dark|p1
 Crazy Train|Ozzy Osbourne|r1
@@ -505,17 +503,13 @@ Fade to Grey|Visage|p2
 # 1981
 Lay All Your Love on Me|ABBA|pt1
 Just Can't Get Enough|Depeche Mode|p1
-Der Mussolini|Deutsch Amerikanische Freundschaft|dt3
-Dance Little Bird|Electronica's|w3
 Flieger, grüß mir die Sonne|Extrabreit|dr2
 Der Kommissar|Falco|dp1
 Polonäse Blankenese|Gottlieb Wendehals|dw1
 Eisbär|Grauzone|d1
-I Love Rock 'n Roll|Joan Jett & The Blackhearts|r1
 Don't Stop Believin'|Journey|r1
 Bette Davis Eyes|Kim Carnes|p1
 Kids in America|Kim Wilde|p1
-Computerliebe|Kraftwerk|dt3
 Down Under|Men at Work|pr1
 Who Can It Be Now?|Men at Work|pr2
 Physical|Olivia Newton-John|p1
@@ -547,6 +541,7 @@ Gloria|Laura Branigan|p1
 Our House|Madness|p1
 Ich will Spaß|Markus|dp1
 Sexual Healing|Marvin Gaye|p1
+The Safety Dance|Men Without Hats|p1
 Beat It|Michael Jackson|p1
 Billie Jean|Michael Jackson|p1
 Thriller|Michael Jackson|p1
@@ -575,6 +570,7 @@ Uptown Girl|Billy Joel|p1
 Total Eclipse of the Heart|Bonnie Tyler|pr1
 Karma Chameleon|Culture Club|p1
 Girls Just Want to Have Fun|Cyndi Lauper|p1
+Time After Time|Cyndi Lauper|p1
 China Girl|David Bowie|p2
 Let's Dance|David Bowie|pt1
 Modern Love|David Bowie|p2
@@ -590,7 +586,6 @@ Sunshine Reggae|Laid Back|pw1
 All Night Long (All Night)|Lionel Richie|p1
 Holiday|Madonna|pt2
 Kleine Taschenlampe brenn'|Markus|dp1
-The Safety Dance|Men Without Hats|p1
 Maniac|Michael Sembello|p1
 Moonlight Shadow|Mike Oldfield|p1
 99 Luftballons|Nena|dp1
@@ -606,7 +601,6 @@ True|Spandau Ballet|p2
 Every Breath You Take|The Police|rp1
 New Year's Day|U2|r2
 Sunday Bloody Sunday|U2|r1
-Sonderzug nach Pankow|Udo Lindenberg|dr1
 Jump|Van Halen|r1
 Wahnsinn|Wolfgang Petry|dw1
 Owner of a Lonely Heart|Yes|r1
@@ -621,7 +615,6 @@ Smalltown Boy|Bronski Beat|pt1
 Born in the U.S.A.|Bruce Springsteen|r1
 Dancing in the Dark|Bruce Springsteen|r1
 Summer of '69|Bryan Adams|r1
-Time After Time|Cyndi Lauper|p1
 You Spin Me Round (Like a Record)|Dead or Alive|pt1
 Master and Servant|Depeche Mode|p2
 People Are People|Depeche Mode|p1
@@ -636,7 +629,6 @@ Bochum|Herbert Grönemeyer|d1
 Flugzeuge im Bauch|Herbert Grönemeyer|d1
 Männer|Herbert Grönemeyer|d1
 Footloose|Kenny Loggins|p1
-1001 Nacht (Zoom!)|Klaus Lage Band|d1
 Self Control|Laura Branigan|p1
 The NeverEnding Story|Limahl|p1
 Hello|Lionel Richie|p1
@@ -785,7 +777,7 @@ Straight Outta Compton|N.W.A|h1
 A Groovy Kind of Love|Phil Collins|p1
 Where Is My Mind?|Pixies|r1
 Every Rose Has Its Thorn|Poison|r2
-It Takes Two|Rob Base & DJ E-Z Rock|h2
+Listen to Your Heart|Roxette|p2
 The Look|Roxette|pr1
 Fast Car|Tracy Chapman|p1
 Desire|U2|r2
@@ -804,12 +796,10 @@ Swing the Mood|Jive Bunny & The Mastermixers|w3
 Lambada|Kaoma|ptw1
 French Kiss|Lil Louis|t3
 Like a Prayer|Madonna|p1
-Das Omen (Teil 1)|Mysterious Art|dt3
 Another Day in Paradise|Phil Collins|p1
 Fight the Power|Public Enemy|h2
 I Want It All|Queen|r1
 The Miracle|Queen|r3
-Listen to Your Heart|Roxette|p2
 Pump Up the Jam|Technotronic|t1
 Love Shack|The B-52's|pr1
 Eternal Flame|The Bangles|p1
@@ -852,7 +842,6 @@ Don't Cry|Guns N' Roses|r1
 November Rain|Guns N' Roses|r1
 You Could Be Mine|Guns N' Roses|r2
 Now That We Found Love|Heavy D & The Boyz|h2
-Good Vibrations|Marky Mark & The Funky Bunch|hpt1
 Unfinished Sympathy|Massive Attack|p2
 Enter Sandman|Metallica|r1
 Nothing Else Matters|Metallica|r1
@@ -919,13 +908,13 @@ Wünsch dir was|Die Toten Hosen|dr2
 Schrei nach Liebe|Die Ärzte|dr1
 Boom! Shake the Room|DJ Jazzy Jeff & The Fresh Prince|h1
 What Is Love|Haddaway|t1
-Somewhere Over the Rainbow|Israel Kamakawiwo'ole|p1
 Right in the Night|Jam & Spoon|t1
 Are You Gonna Go My Way|Lenny Kravitz|r1
 Macarena|Los del Rio|pwt1
 Dreamlover|Mariah Carey|p2
 Hero|Mariah Carey|p1
 Without You|Mariah Carey|p1
+Fade Into You|Mazzy Star|r2
 I'd Do Anything for Love (But I Won't Do That)|Meat Loaf|r1
 All Apologies|Nirvana|r2
 Heart-Shaped Box|Nirvana|r1
@@ -954,7 +943,6 @@ When I Come Around|Green Day|r1
 Omen III|Magic Affair|t2
 All I Want for Christmas Is You|Mariah Carey|p1
 Somewhere Over the Rainbow|Marusha|t2
-Fade Into You|Mazzy Star|r2
 Eins, Zwei, Polizei|Mo-Do|tw1
 N.Y. State of Mind|Nas|h2
 Closer|Nine Inch Nails|r2
@@ -972,6 +960,7 @@ Big Poppa|The Notorious B.I.G.|h2
 Juicy|The Notorious B.I.G.|h1
 Come Out and Play|The Offspring|r2
 Self Esteem|The Offspring|r1
+Waterfalls|TLC|p1
 Regulate|Warren G|h1
 Buddy Holly|Weezer|r1
 Say It Ain't So|Weezer|r2
@@ -1000,7 +989,6 @@ Common People|Pulp|r1
 Fake Plastic Trees|Radiohead|r2
 High and Dry|Radiohead|r2
 Du riechst so gut|Rammstein|dr2
-Rammstein|Rammstein|dr2
 My Friends|Red Hot Chili Peppers|r3
 Children|Robert Miles|t1
 Scatman's World|Scatman John|pt2
@@ -1009,7 +997,6 @@ Back for Good|Take That|p1
 1979|The Smashing Pumpkins|r1
 Bullet with Butterfly Wings|The Smashing Pumpkins|r1
 Ich find dich scheiße|Tic Tac Toe|dD2
-Waterfalls|TLC|p1
 Hold Me, Thrill Me, Kiss Me, Kill Me|U2|r2
 # 1996
 Hit 'Em Up|2Pac|h1
@@ -1035,7 +1022,7 @@ Coco Jamboo|Mr. President|tp1
 If I Ruled the World (Imagine That)|Nas|h2
 Don't Speak|No Doubt|pr1
 Bulls on Parade|Rage Against the Machine|r1
-One & One|Robert Miles|t2
+Encore une fois|Sash!|t1
 Say You'll Be There|Spice Girls|p2
 Wannabe|Spice Girls|p1
 Lovefool|The Cardigans|p1
@@ -1044,6 +1031,7 @@ Firestarter|The Prodigy|t1
 Verpiss dich|Tic Tac Toe|dD2
 Un-Break My Heart|Toni Braxton|p1
 Born Slippy|Underworld|t1
+Alane|Wes|pt1
 # 1997
 Barbie Girl|Aqua|pt1
 Doctor Jones|Aqua|pt2
@@ -1063,7 +1051,6 @@ Together Again|Janet Jackson|p2
 Bitch|Meredith Brooks|r2
 The Memory Remains|Metallica|r2
 Torn|Natalie Imbruglia|p1
-I'll Be Missing You|Puff Daddy|h1
 Karma Police|Radiohead|r1
 No Surprises|Radiohead|r1
 Paranoid Android|Radiohead|r1
@@ -1071,9 +1058,10 @@ Du hast|Rammstein|dr1
 Engel|Rammstein|dr1
 Angels|Robbie Williams|p1
 Ecuador|Sash!|t1
-Encore une fois|Sash!|t1
 Truly Madly Deeply|Savage Garden|p1
+Kiss Me|Sixpence None the Richer|p1
 Stop|Spice Girls|p2
+Viva Forever|Spice Girls|p2
 Fly|Sugar Ray|r3
 Hypnotize|The Notorious B.I.G.|h1
 Mo Money Mo Problems|The Notorious B.I.G.|h1
@@ -1082,7 +1070,6 @@ Bitter Sweet Symphony|The Verve|r1
 Semi-Charmed Life|Third Eye Blind|r2
 Warum?|Tic Tac Toe|dDp1
 Free|Ultra Naté|t1
-Alane|Wes|pt1
 Gettin' Jiggy wit It|Will Smith|h1
 Men in Black|Will Smith|h1
 Weiß' der Geier|Wolfgang Petry|dw1
@@ -1106,8 +1093,6 @@ Iris|Goo Goo Dolls|r1
 Guildo hat euch lieb!|Guildo Horn|dw2
 Flagpole Sitta|Harvey Danger|r3
 Hard Knock Life (Ghetto Anthem)|JAY-Z|h1
-Freak on a Leash|Korn|r1
-Got the Life|Korn|r2
 Doo Wop (That Thing)|Lauryn Hill|h1
 Bailando|Loona|ptw1
 Frozen|Madonna|p1
@@ -1118,7 +1103,6 @@ You Get What You Give|New Radicals|pr1
 Flugzeuge im Bauch|Oli P.|dDp1
 Ghetto Supastar (That Is What You Are)|Pras|h1
 La Copa de la Vida|Ricky Martin|p1
-Viva Forever|Spice Girls|p2
 Music Sounds Better with You|Stardust|t1
 Pretty Fly (For a White Guy)|The Offspring|r1
 Why Don't You Get a Job?|The Offspring|r1
@@ -1159,7 +1143,7 @@ Livin' la Vida Loca|Ricky Martin|p1
 When You Say Nothing at All|Ronan Keating|p1
 Maria Maria|Santana|p1
 Smooth|Santana|pr1
-Kiss Me|Sixpence None the Richer|p1
+Thong Song|Sisqó|h1
 Maschen-Draht-Zaun|Stefan Raab|dw1
 She's So High|Tal Bachman|r3
 No Scrubs|TLC|p1
@@ -1179,7 +1163,6 @@ Yellow|Coldplay|r1
 One More Time|Daft Punk|t1
 Türlich, Türlich (Sicher, Dicker)|Das Bo|Dd1
 Bon Voyage|Deichkind|Dd2
-Independent Women, Pt. I|Destiny's Child|p1
 Hey Baby|DJ Ötzi|w1
 Stan|Eminem|h1
 The Real Slim Shady|Eminem|h1
@@ -1198,9 +1181,9 @@ Ms. Jackson|OutKast|h1
 Last Resort|Papa Roach|r1
 Rock DJ|Robbie Williams|pt1
 It Wasn't Me|Shaggy|hp1
-Thong Song|Sisqó|h1
 Groovejet (If This Ain't Love)|Spiller|t1
 Beautiful Day|U2|r1
+Follow Me|Uncle Kracker|p1
 Teenage Dirtbag|Wheatus|r1
 Großer Bruder|Zlatko|dw3
 # 2001
@@ -1211,11 +1194,11 @@ Lady Marmalade|Christina Aguilera|p1
 Digital Love|Daft Punk|t2
 Harder, Better, Faster, Stronger|Daft Punk|t1
 Schwule Mädchen|Fettes Brot|Dd1
+Mad World|Gary Jules|p1
 Clint Eastwood|Gorillaz|hr1
 Can't Get You Out of My Head|Kylie Minogue|pt1
 Family Affair|Mary J. Blige|p1
 Get Ur Freak On|Missy Elliott|h1
-20 Zentimeter|Möhre|w3
 How You Remind Me|Nickelback|r1
 Daylight in Your Eyes|No Angels|p1
 Get the Party Started|P!nk|p1
@@ -1224,7 +1207,6 @@ Ich will|Rammstein|dr1
 Mutter|Rammstein|dr1
 Sonne|Rammstein|dr1
 Somethin' Stupid|Robbie Williams|p1
-Dickes B|Seeed|dD1
 Whenever, Wherever|Shakira|p1
 Fat Lip|Sum 41|r1
 In Too Deep|Sum 41|r1
@@ -1236,7 +1218,6 @@ Last Nite|The Strokes|r1
 Fell in Love with a Girl|The White Stripes|r1
 Schism|Tool|r2
 Drops of Jupiter|Train|pr1
-Follow Me|Uncle Kracker|p1
 Hash Pipe|Weezer|r3
 Island in the Sun|Weezer|r1
 # 2002
@@ -1259,6 +1240,7 @@ Mensch|Herbert Grönemeyer|d1
 '03 Bonnie & Clyde|JAY-Z|h1
 Jenny from the Block|Jennifer Lopez|p1
 Hurt|Johnny Cash|r1
+Move Your Feet|Junior Senior|t2
 Cry Me a River|Justin Timberlake|p1
 Like I Love You|Justin Timberlake|p2
 Aserejé (The Ketchup Song)|Las Ketchup|ptw1
@@ -1287,7 +1269,6 @@ Feeling This|blink-182|r2
 I Miss You|blink-182|r1
 Me Against the Music|Britney Spears|p2
 Toxic|Britney Spears|p1
-Ab in den Süden|Buddy vs. DJ The Wave|dtw1
 Lebt denn dr alte Holzmichl noch...?|De Randfichten|dw1
 White Flag|Dido|p1
 Unrockbar|Die Ärzte|dr1
@@ -1295,12 +1276,10 @@ Bring Me to Life|Evanescence|r1
 Going Under|Evanescence|r2
 My Immortal|Evanescence|r1
 Stacy's Mom|Fountains of Wayne|r1
-Mad World|Gary Jules|p1
 The Reason|Hoobastank|r1
 Viva Colonia|Höhner|wd1
 99 Problems|JAY-Z|h1
 Are You Gonna Be My Girl|Jet|r1
-Move Your Feet|Junior Senior|t2
 Milkshake|Kelis|hp1
 Behind Blue Eyes|Limp Bizkit|r1
 Faint|Linkin Park|r1
@@ -1311,7 +1290,6 @@ Hysteria|Muse|r1
 Time Is Running Out|Muse|r1
 Dragostea din tei|O-Zone|pt1
 Hey Ya!|OutKast|hp1
-Ich kenne nichts (das so schön ist wie du)|RZA|dDh2
 Maria (I Like It Loud)|Scooter|t1
 Shut Up|The Black Eyed Peas|p1
 Where Is the Love?|The Black Eyed Peas|ph1
@@ -1325,7 +1303,6 @@ Maps|Yeah Yeah Yeahs|r2
 Für dich|Yvonne Catterfeld|dp1
 # 2004
 My Happy Ending|Avril Lavigne|pr1
-Electric Ghetto|Bushido|D3
 Goodies|Ciara|hp2
 Troy|Die Fantastischen Vier|Dd1
 Just Lose It|Eminem|h1
@@ -1338,6 +1315,7 @@ Boulevard of Broken Dreams|Green Day|r1
 Holiday|Green Day|r1
 Jesus of Suburbia|Green Day|r2
 Wake Me Up When September Ends|Green Day|r1
+Hollaback Girl|Gwen Stefani|p1
 What You Waiting For?|Gwen Stefani|pt1
 Geile Zeit|Juli|dp1
 Perfekte Welle|Juli|dp1
@@ -1379,7 +1357,6 @@ Emanuela|Fettes Brot|Dd1
 Best of You|Foo Fighters|r1
 Dare|Gorillaz|t1
 Feel Good Inc.|Gorillaz|hr1
-Hollaback Girl|Gwen Stefani|p1
 Gold Digger|Kanye West|h1
 Hung Up|Madonna|pt1
 We Belong Together|Mariah Carey|p1
@@ -1516,6 +1493,7 @@ Love Story|Taylor Swift|p1
 You Belong with Me|Taylor Swift|p1
 Human|The Killers|pr1
 Mein Ding|Udo Lindenberg|dr1
+An deiner Seite|Unheilig|dp2
 # 2009
 Stadt|Cassandra Steen|dp1
 Sexy Bitch|David Guetta|t1
@@ -1533,7 +1511,8 @@ Replay|Iyaz|p1
 Down|Jay Sean|p1
 Empire State of Mind|JAY-Z|h1
 Run This Town|JAY-Z|h1
-TiK ToK|Ke$ha|pt1
+TiK ToK|Kesha|pt1
+Alejandro|Lady Gaga|p1
 Bad Romance|Lady Gaga|p1
 New Divide|Linkin Park|r1
 Dance with Somebody|Mando Diao|r1
@@ -1575,12 +1554,12 @@ Runaway|Kanye West|h1
 California Gurls|Katy Perry|p1
 Firework|Katy Perry|p1
 Teenage Dream|Katy Perry|p1
-Alejandro|Lady Gaga|p1
 Satellite|Lena|p1
 The Catalyst|Linkin Park|r2
 Hello|Martin Solveig|t1
 Schatzi schenk mir ein Foto|Mickie Krause|wd1
 Animal|Neon Trees|r2
+Wie soll ein Mensch das ertragen|Philipp Poisel|dp1
 Only Girl (In the World)|Rihanna|pt1
 What's My Name?|Rihanna|p1
 Waka Waka (This Time for Africa)|Shakira|pw1
@@ -1589,7 +1568,6 @@ One (Your Name)|Swedish House Mafia|t1
 Dynamite|Taio Cruz|p1
 Howlin' for You|The Black Keys|r1
 Tighten Up|The Black Keys|r1
-An deiner Seite|Unheilig|dp2
 Geboren um zu leben|Unheilig|dp1
 Black and Yellow|Wiz Khalifa|h1
 We No Speak Americano|Yolanda Be Cool|tw1
@@ -1655,10 +1633,10 @@ Demons|Imagine Dragons|r1
 It's Time|Imagine Dragons|r2
 Radioactive|Imagine Dragons|r1
 Beauty and a Beat|Justin Bieber|pt1
-Die Young|Ke$ha|p2
 Bitch, Don't Kill My Vibe|Kendrick Lamar|h1
 Money Trees|Kendrick Lamar|h2
 Swimming Pools (Drank)|Kendrick Lamar|h1
+Die Young|Kesha|p2
 Sonnentanz|Klangkarussell|t1
 Songs für Liam|Kraftklub|dr2
 Same Love|Macklemore & Ryan Lewis|h1
@@ -1671,7 +1649,6 @@ Madness|Muse|r1
 Starships|Nicki Minaj|pt1
 Let Her Go|Passenger|p1
 Eiserner Steg|Philipp Poisel|dp2
-Wie soll ein Mensch das ertragen|Philipp Poisel|dp1
 Gangnam Style|PSY|pt1
 Diamonds|Rihanna|p1
 Bilder im Kopf|Sido|D1
@@ -1699,6 +1676,7 @@ Unendlichkeit|Cro|D2
 Whatever|Cro|Dd1
 Get Lucky|Daft Punk|pt1
 White Noise|Disclosure|t2
+Turn Down for What|DJ Snake|t1
 Hold On, We're Going Home|Drake|hp1
 Started from the Bottom|Drake|h1
 Tsunami|DVBBS|t1
@@ -1706,6 +1684,7 @@ Burn|Ellie Goulding|p1
 Berzerk|Eminem|h1
 Rap God|Eminem|h1
 The Monster|Eminem|h1
+Budapest|George Ezra|p1
 Atemlos durch die Nacht|Helene Fischer|wd1
 Take Me to Church|Hozier|pr1
 Let It Go|Idina Menzel|p1
@@ -1744,18 +1723,15 @@ Traum|Cro|Dd1
 Bad|David Guetta|t2
 Dangerous|David Guetta|t1
 Five Hours|Deorro|t2
-Turn Down for What|DJ Snake|t1
 Don't|Ed Sheeran|p2
 Sing|Ed Sheeran|p1
 Thinking Out Loud|Ed Sheeran|p1
 Bailando|Enrique Iglesias|p1
 Centuries|Fall Out Boy|r1
-Budapest|George Ezra|p1
 Fancy|Iggy Azalea|h1
 No Role Modelz|J. Cole|h1
 Bang Bang|Jessie J|p1
 West Coast|Lana Del Rey|p2
-Prayer in C|Lilly Wood & The Prick|t1
 Au Revoir|Mark Forster|dp1
 Bauch und Kopf|Mark Forster|dp2
 Flash mich|Mark Forster|dp1
@@ -1774,6 +1750,7 @@ Blank Space|Taylor Swift|p1
 Shake It Off|Taylor Swift|p1
 Style|Taylor Swift|p1
 Red Eyes|The War on Drugs|r3
+Earned It|The Weeknd|p2
 # 2015
 Hello|Adele|p1
 Don't Wanna Fight|Alabama Shakes|r3
@@ -1783,7 +1760,6 @@ How Deep Is Your Love|Calvin Harris|t1
 Marvin Gaye|Charlie Puth|p1
 Adventure of a Lifetime|Coldplay|p1
 Hymn for the Weekend|Coldplay|p1
-Bye Bye|Cro|D1
 Hotline Bling|Drake|h1
 Jumpman|Drake|h2
 Ain't Nobody (Loves Me Better)|Felix Jaehn|t1
@@ -1802,6 +1778,7 @@ Lean On|Major Lazer|t1
 Lieblingsmensch|Namika|dp1
 S.O.B.|Nathaniel Rateliff & The Night Sweats|r1
 Wolke 4|Philipp Dittberner|dp1
+Ich hab Polizei|POL1Z1STENS0HN|D1
 Fight Song|Rachel Platten|p1
 FourFiveSeconds|Rihanna|p1
 Headlights|Robin Schulz|t2
@@ -1809,11 +1786,9 @@ Sugar|Robin Schulz|t1
 Ham kummst|Seiler und Speer|dw1
 Stitches|Shawn Mendes|p1
 Astronaut|Sido|Dd1
-Where Are Ü Now|Skrillex|t1
 Let It Happen|Tame Impala|r1
 The Less I Know the Better|Tame Impala|r1
 Can't Feel My Face|The Weeknd|p1
-Earned It|The Weeknd|p2
 The Hills|The Weeknd|p1
 Antidote|Travis Scott|h2
 Ride|twenty one pilots|r1
@@ -1848,15 +1823,14 @@ Johnny Däpp|Lorenz Büffel|wd1
 Chöre|Mark Forster|dp1
 Wir sind groß|Mark Forster|dp1
 In the Name of Love|Martin Garrix|t1
+Solo Dance|Martin Jensen|t1
 80 Millionen|Max Giesinger|dp1
 Hardwired|Metallica|r2
 Bad and Boujee|Migos|h1
-Ich hab Polizei|POL1Z1STENS0HN|D1
 Black Beatles|Rae Sremmurd|h1
 Human|Rag'n'Bone Man|p1
 Work|Rihanna|p1
 Treat You Better|Shawn Mendes|p1
-Nüchtern|SSIO|D2
 Somebody Else|The 1975|r2
 The Sound|The 1975|r1
 Closer|The Chainsmokers|tp1
@@ -1890,7 +1864,6 @@ Believer|Imagine Dragons|r1
 Thunder|Imagine Dragons|pr1
 Whatever It Takes|Imagine Dragons|r1
 Mi Gente|J Balvin|pt1
-Ohne dich|KAYEF|D3
 DNA.|Kendrick Lamar|h1
 HUMBLE.|Kendrick Lamar|h1
 LOVE.|Kendrick Lamar|h1
@@ -1902,7 +1875,6 @@ Green Light|Lorde|p2
 Despacito|Luis Fonsi|pt1
 Sowieso|Mark Forster|dp1
 Silence|Marshmello|t1
-Solo Dance|Martin Jensen|t1
 Beggin'|Måneskin|r1
 Magisch|Olexesh|D1
 What About Us|P!nk|p1
@@ -1912,7 +1884,6 @@ Too Good at Goodbyes|Sam Smith|p1
 Wolves|Selena Gomez|pt1
 ...Ready for It?|Taylor Swift|p2
 Look What You Made Me Do|Taylor Swift|p1
-Something Just Like This|The Chainsmokers|pt1
 The Man|The Killers|r2
 # 2018
 Youngblood|5 Seconds of Summer|pr1
@@ -1942,7 +1913,6 @@ Nonstop|Drake|h2
 In My Mind|Dynoro|t1
 Paradise|George Ezra|p2
 Shotgun|George Ezra|p1
-Was hast du gedacht|GZUZ|D1
 Bad Liar|Imagine Dragons|r1
 Natural|Imagine Dragons|r1
 Cordula Grün|Josh.|dw1
@@ -1950,11 +1920,14 @@ All Girls Are the Same|Juice WRLD|h2
 Lucid Dreams|Juice WRLD|h1
 All the Stars|Kendrick Lamar|h1
 Shallow|Lady Gaga|p1
+Immer wenn wir uns sehn|LEA|dp1
 Leiser|LEA|dp1
 Someone You Loved|Lewis Capaldi|p1
 Old Town Road|Lil Nas X|h1
 Friends|Marshmello|p1
 Happier|Marshmello|p1
+Going Bad|Meek Mill|h2
+Baller los|MERO|D1
 Je ne parle pas français|Namika|dp1
 High Hopes|Panic! At The Disco|pr1
 Say Amen (Saturday Night)|Panic! At The Disco|r2
@@ -1964,6 +1937,7 @@ SICKO MODE|Travis Scott|h1
 Moonlight|XXXTENTACION|h1
 SAD!|XXXTENTACION|h1
 # 2019
+2 Minuten|Apache 207|D1
 200 km/h|Apache 207|D1
 Kein Problem|Apache 207|D1
 Roller|Apache 207|D1
@@ -1989,16 +1963,12 @@ Sucker|Jonas Brothers|p1
 Hardcore High|Juju|D2
 Vermissen|Juju|Dd1
 9010|KUMMER|D1
-110|LEA|dD1
-Immer wenn wir uns sehn|LEA|dp1
 Panini|Lil Nas X|h1
 Juice|Lizzo|p2
 Kein Plan|Loredana|D1
 Memories|Maroon 5|p1
 Lose Control|MEDUZA|t1
 Piece of Your Heart|MEDUZA|t1
-Going Bad|Meek Mill|h2
-Baller los|MERO|D1
 Hobby Hobby|MERO|D1
 Wolke 10|MERO|D1
 Kein Schlaf|Nimo|D1
@@ -2041,8 +2011,6 @@ Nicht verdient|Capital Bra|D2
 WAP|Cardi B|h1
 Heather|Conan Gray|p2
 Rockstar|DaBaby|h1
-Du bist mein|Dardan|D3
-Mies|Dardan|D1
 Laugh Now Cry Later|Drake|h1
 Toosie Slide|Drake|h2
 Break My Heart|Dua Lipa|p1
@@ -2058,6 +2026,7 @@ Lonely|Justin Bieber|p2
 Rain on Me|Lady Gaga|pt1
 Stupid Love|Lady Gaga|pt2
 Angst|Loredana|D2
+Never Know|Luciano|D1
 Paradise|MEDUZA|t1
 Savage|Megan Thee Stallion|h1
 Midnight Sky|Miley Cyrus|p1
@@ -2067,7 +2036,6 @@ Airwaves|Pashanim|D1
 death bed (coffee for your head)|Powfu|p1
 Hypnotized|Purple Disco Machine|t1
 90-60-111|Shirin David|D1
-Hoops|Shirin David|D2
 Lasting Lover|Sigala|t2
 ily (i love you baby)|Surf Mesa|t1
 Is It True|Tame Impala|r3
@@ -2082,7 +2050,6 @@ Emotions|Ufo361|D2
 Do It to It|ACRAZE|t1
 Easy on Me|Adele|p1
 Oh My God|Adele|p1
-2 Minuten|Apache 207|D1
 FAMILY TIES|Baby Keem|h1
 Remember|Becky Hill|t1
 Happier Than Ever|Billie Eilish|p1
@@ -2103,7 +2070,6 @@ Bed|Joel Corry|t1
 Peaches|Justin Bieber|p1
 Hurricane|Kanye West|h1
 Praise God|Kanye West|h2
-Bist du okay|KUMMER|D1
 Der letzte Song (Alles wird gut)|KUMMER|Dd1
 INDUSTRY BABY|Lil Nas X|h1
 MONTERO (Call Me by Your Name)|Lil Nas X|hp1
@@ -2115,16 +2081,14 @@ deja vu|Olivia Rodrigo|p1
 drivers license|Olivia Rodrigo|p1
 good 4 u|Olivia Rodrigo|pr1
 traitor|Olivia Rodrigo|p1
-Friday|Riton|t1
 Ich darf das|Shirin David|D1
 Lieben wir|Shirin David|Dp1
 You for Me|Sigala|t3
-Sehnsucht|t-low|D1
 We Made It|t-low|D1
 STAY|The Kid LAROI|p1
 Take My Breath|The Weeknd|p2
 # 2022
-Sie weiß|Ayliva|D1
+Sie weiß|AYLIVA|D1
 Break My Soul|Beyoncé|pt1
 CUFF IT|Beyoncé|p1
 Quevedo: Bzrp Music Sessions, Vol. 52|Bizarrap|pt1
@@ -2150,7 +2114,6 @@ Just Wanna Rock|Lil Uzi Vert|h1
 About Damn Time|Lizzo|p1
 Bamba|Luciano|D1
 Beautiful Girl|Luciano|D1
-Never Know|Luciano|D1
 Made You Look|Meghan Trainor|p1
 Lux Æterna|Metallica|r2
 Creepin'|Metro Boomin|h1
@@ -2175,11 +2138,12 @@ Karma|Taylor Swift|p1
 Lavender Haze|Taylor Swift|p1
 # 2023
 Breaking Your Heart|Apache 207|D2
-Hässlich|Ayliva|D1
+Hässlich|AYLIVA|D1
 What Was I Made For?|Billie Eilish|p1
 Desire|Calvin Harris|t2
 Miracle|Calvin Harris|t1
 Prada|cassö|t1
+Stumblin' In|CYRIL|t1
 Baby Don't Hurt Me|David Guetta|t1
 Daylight|David Kushner|p1
 Agora Hills|Doja Cat|h1
@@ -2207,6 +2171,7 @@ Deutschland|Ski Aggu|D2
 Friesenjung|Ski Aggu|Dw1
 Greedy|Tate McRae|p1
 Is It Over Now? (Taylor's Version) (From the Vault)|Taylor Swift|p2
+The Door|Teddy Swims|p1
 Now and Then|The Beatles|p1
 Angry|The Rolling Stones|r1
 FE!N|Travis Scott|h1
@@ -2230,7 +2195,6 @@ Good Luck, Babe!|Chappell Roan|p1
 360|Charli xcx|p1
 Guess|Charli xcx|t1
 Von Dutch|Charli xcx|t2
-Stumblin' In|CYRIL|t1
 Illusion|Dua Lipa|pt1
 Training Season|Dua Lipa|p1
 Houdini|Eminem|h1
@@ -2249,15 +2213,16 @@ Belong Together|Mark Ambor|p1
 Stargazing|Myles Smith|p1
 Wackelkontakt|Oimara|dw1
 I Had Some Help|Post Malone|p1
+Love Me Not|Ravyn Lenae|p1
 APT.|ROSÉ|p1
 Espresso|Sabrina Carpenter|p1
 Please Please Please|Sabrina Carpenter|p1
 Taste|Sabrina Carpenter|p1
 A Bar Song (Tipsy)|Shaboozey|hp1
 Bauch Beine Po|Shirin David|Dp1
+back to friends|sombr|p1
 Somedays|Sonny Fodera|t2
 Fortnight|Taylor Swift|p1
-The Door|Teddy Swims|p1
 Million Dollar Baby|Tommy Richman|h1
 Carnival|¥$|h1
 # 2025
@@ -2274,9 +2239,7 @@ DAISIES|Justin Bieber|p1
 Abracadabra|Lady Gaga|pt1
 Up from the Bottom|Linkin Park|r1
 Man I Need|Olivia Dean|p1
-Love Me Not|Ravyn Lenae|p1
 Manchild|Sabrina Carpenter|p1
-back to friends|sombr|p1
 undressed|sombr|p2
 Revolving door|Tate McRae|p1
 Sports car|Tate McRae|p1

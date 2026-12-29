@@ -112,6 +112,13 @@ $('form-home').addEventListener('submit', (e) => {
 $('btn-resume').onclick = () => { $('home-msg').textContent = 'Verbinde …'; connect({ type: 'resume', spiel: 'musikquiz', code: saved.code, token: saved.token }); session = saved; };
 
 
+/* ---------- Schmuck: Equalizer und Konfetti ---------- */
+for (const e of document.querySelectorAll('.eq')) for (let i = 0; i < 11; i++) { const b = el('i'); b.style.setProperty('--h', `${25 + 75 * Math.abs(Math.sin(i * 1.9 + 0.7))}%`); b.style.animationDelay = `${-((i * 0.37) % 1.1)}s`; e.append(b); }
+function konfetti() {
+  const box = $('konfetti'), F = ['#ff2d95', '#29c5f6', '#ffb347', '#2fe3a5', '#a05cff'];
+  box.replaceChildren(...Array.from({ length: 34 }, (_, i) => { const k = el('i'); k.style.cssText = `left:${Math.random() * 100}%;background:${F[i % F.length]};animation-delay:${Math.random() * 1.2}s;animation-duration:${2.4 + Math.random() * 1.8}s;--r:${Math.random() * 720 - 360}deg`; return k; }));
+}
+
 /* ---------- Lobby ---------- */
 const regeln = (x) => send({ type: 'rules', rules: { ...state.rules, ...x } });
 function chips(box, werte, an, klick, zu) {
@@ -181,6 +188,7 @@ const zahl = (n) => n.toLocaleString('de-DE');
 function render() {
   const v = state.game;
   musik();
+  if (!v || v.phase !== 'gameOver') zumSchluss = false;
   if (!v) { gezeigt = ''; for (const d of [$('dlg-menu')]) if (d.open) d.close(); show('lobby'); renderLobby(); return; }
   if ($('dlg-avatar').open) $('dlg-avatar').close();
   if (v.phase === 'gameOver') { gezeigt = ''; if ($('dlg-menu').open) $('dlg-menu').close(); show('schluss'); renderSchluss(v); return; }
@@ -188,7 +196,7 @@ function render() {
   $('spiel').classList.remove('zeit');
   show('spiel'); document.title = `Musikquiz, Lied ${Math.max(1, v.nr)}`;
   $('nr').textContent = `Lied ${Math.max(1, v.ton ? v.nr : Math.min(v.nr + 1, v.anzahl))} von ${v.anzahl}`;
-  $('spiel').dataset.phase = v.phase;
+  $('spiel').dataset.phase = v.phase; balken(v.nr / v.anzahl);
   const key = `${v.nr}${v.phase}${v.ton ? 1 : 0}`, neu = key !== gezeigt; gezeigt = key;
   if (neu) renderBuehne(v);
   renderEingabe(v, neu); renderStand(v);
@@ -282,11 +290,12 @@ function leiste(karten, luecke, cls = '') {
   for (let i = 0; i <= karten.length; i++) { const l = luecke && luecke(i); if (l) box.append(l); if (i < karten.length) box.append(kartenbild(karten[i])); }
   return box;
 }
-let zgezeigt = '', tippUhr = null, scrollZu = '';
+const balken = (x) => { $('balken').firstChild.style.width = `${Math.min(100, Math.round(x * 100))}%`; };
+let zgezeigt = '', zumSchluss = false, tippUhr = null, scrollZu = '';
 function renderZeit(v) {
   const box = $('eingabe'), mein = state.players[state.seat].team, dran = v.dran, ich = mein === dran, t = v.teams.find((x) => x.nr === dran), S = $('spiel');
   document.title = 'Musikquiz'; S.classList.add('zeit'); S.dataset.phase = v.phase;
-  $('nr').textContent = v.nr ? `Lied ${v.nr}` : 'Los geht’s';
+  $('nr').textContent = v.nr ? `Lied ${v.nr}` : 'Los geht’s'; balken(Math.max(...v.teams.map((x) => x.karten.length)) / v.ziel);
   const key = `${v.nr}${v.phase}${v.ton ? 1 : 0}`, neu = key !== zgezeigt; zgezeigt = key;
   renderZeitText(v, ich, mein, neu);
   if (v.phase === 'laden' || !t) { if (neu) box.replaceChildren(); renderTeams(v, mein); return; }
@@ -371,6 +380,7 @@ function renderStand(v) {
   }));
 }
 function renderSchluss(v) {
+  if (!zumSchluss) { zumSchluss = true; konfetti(); }
   schlussKnoepfe(); tonAus(); document.title = 'Musikquiz';
   if (v.modus === 'zeitleiste') return renderZeitSchluss(v);
   const l = rang(v), beste = v.stand[l[0].id] || 0, sieger = l.filter((p) => (v.stand[p.id] || 0) === beste);
