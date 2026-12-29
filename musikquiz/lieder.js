@@ -135,7 +135,6 @@ Insomnia|Faithless|1995|dance
 Children|Robert Miles|1995|dance
 Around the World|Daft Punk|1997|dance
 Around the World (La La La La La)|ATC|2000|dance pop
-Better Off Alone|Alice Deejay|1998|dance
 Hyper Hyper|Scooter|1994|dance
 Cotton Eye Joe|Rednex|1994|dance party
 Coco Jamboo|Mr. President|1996|dance pop
