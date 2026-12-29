@@ -36,7 +36,7 @@ async function hol(pfad) {
   if (d.error) throw new Error(`Deezer: ${d.error.message || d.error.type}`);
   return d;
 }
-const fertig = (t) => ({ ton: t.preview, cover: t.album?.cover_medium || null, link: t.link || null, treffer: `${t.title} / ${t.artist?.name}` });
+const fertig = (t) => ({ ton: t.preview, cover: t.album?.cover_medium || null, link: t.link || null, nummer: t.id, treffer: `${t.title} / ${t.artist?.name}` });
 
 /** { ton, cover, link } oder null, wenn es keinen Ausschnitt gibt. Wirft, wenn Deezer nicht erreichbar ist. */
 async function finde(lied) {
@@ -54,4 +54,5 @@ async function finde(lied) {
   }
   return null;
 }
-module.exports = { finde, guete, glatt };
+const genau = (nummer) => hol(`/track/${nummer}`);
+module.exports = { finde, guete, glatt, genau };

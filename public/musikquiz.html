@@ -52,15 +52,26 @@
     <h2>Wer rät mit?</h2>
     <div class="codebox"><span>Einladungscode</span><strong id="lobby-code"></strong><button id="btn-copy" type="button" class="btn">Einladungslink kopieren</button></div>
     <ul id="leute" class="qleute"></ul>
+    <div id="teamwahl" class="teamwahl" hidden></div>
     <button id="btn-figur" type="button" class="btn quiet">Meine Figur ändern</button>
   </section>
   <section class="qspalte">
     <h2>Welche Musik?</h2>
     <div class="wahlreihe"><h3 id="l-jz">Jahrzehnt</h3><div id="w-jahrzehnte" class="chips" role="group" aria-labelledby="l-jz"></div></div>
     <div class="wahlreihe"><h3 id="l-ge">Genre</h3><div id="w-genres" class="chips" role="group" aria-labelledby="l-ge"></div></div>
+    <div class="wahlreihe"><h3 id="l-st">Bekanntheit</h3><div id="w-stufe" class="chips" role="group" aria-labelledby="l-st"></div></div>
     <p id="menge" class="menge" aria-live="polite"></p>
-    <div class="wahlreihe"><h3 id="l-mo">So wird geraten</h3><div id="w-modus" class="chips" role="group" aria-labelledby="l-mo"></div></div>
-    <div class="zweier">
+    <div class="wahlreihe"><h3 id="l-mo">So wird geraten</h3><div id="w-modus" class="chips" role="group" aria-labelledby="l-mo"></div><p id="modus-info" class="info"></p></div>
+    <div class="zweier" data-fuer="tippen">
+      <div class="wahlreihe"><h3 id="l-ti">Was wird getippt?</h3><div id="w-tippen" class="chips" role="group" aria-labelledby="l-ti"></div></div>
+      <div class="wahlreihe"><h3 id="l-we">Wer bekommt den Punkt?</h3><div id="w-wertung" class="chips" role="group" aria-labelledby="l-we"></div></div>
+    </div>
+    <div class="zweier" data-fuer="zeitleiste">
+      <div class="wahlreihe"><h3 id="l-te">Teams</h3><div id="w-teams" class="chips" role="group" aria-labelledby="l-te"></div></div>
+      <div class="wahlreihe"><h3 id="l-zi">Karten zum Sieg</h3><div id="w-ziel" class="chips" role="group" aria-labelledby="l-zi"></div></div>
+      <div class="wahlreihe"><h3 id="l-be">Sekunden zum Beraten</h3><div id="w-bedenken" class="chips" role="group" aria-labelledby="l-be"></div></div>
+    </div>
+    <div class="zweier" data-fuer="wahl tippen jahr">
       <div class="wahlreihe"><h3 id="l-an">Lieder</h3><div id="w-anzahl" class="chips" role="group" aria-labelledby="l-an"></div></div>
       <div class="wahlreihe"><h3 id="l-ze">Sekunden zum Raten</h3><div id="w-zeit" class="chips" role="group" aria-labelledby="l-ze"></div></div>
     </div>
@@ -92,7 +103,7 @@
   <p>Einladungscode <strong id="menu-code"></strong>. Wer später kommt, kann jederzeit einsteigen.</p>
   <label for="laut">Lautstärke der Musik auf diesem Gerät</label><input type="range" id="laut" min="0" max="100">
   <p class="small">Sitzt ihr im selben Raum? Dann schaltet den Ton oben mit dem Lautsprecher auf allen Geräten außer einem aus.</p>
-  <div class="stack"><button id="btn-copy2" type="button" class="btn">Einladungslink kopieren</button><button id="btn-lobby" type="button" class="btn">Quiz abbrechen und zurück zur Auswahl</button><button id="btn-leave2" type="button" class="btn">Tisch verlassen</button></div>
+  <div class="stack"><button id="btn-copy2" type="button" class="btn">Einladungslink kopieren</button><button id="btn-zugweg" type="button" class="btn">Diesen Zug beenden</button><button id="btn-lobby" type="button" class="btn">Quiz abbrechen und zurück zur Auswahl</button><button id="btn-leave2" type="button" class="btn">Tisch verlassen</button></div>
   <form method="dialog"><button class="btn primary wide">Weiterspielen</button></form>
 </dialog>
 <dialog id="dlg-login"><h2>Name und PIN</h2>
