@@ -15,8 +15,9 @@
   const augen = (karten) => karten.reduce((s, c) => s + AUGEN[c[1]], 0);
 
   /*
-   * Spielarten. Neue Arten (Farbwenz, Geier, Bettel, Hochzeit) kommen hier dazu:
-   *   rang      Reihenfolge beim Ansagen
+   * Spielarten. Neue Arten (Bettel, Hochzeit) kommen hier dazu:
+   *   rang      Reihenfolge beim Ansagen. Zwischenwerte, damit gespeicherte Partien ihre alten Ränge behalten
+   *   extra     gibt es nur, wenn der gleichnamige Schalter an ist
    *   herren    welche Werte immer Trumpf sind, vom höchsten an
    *   trumpf    feste Trumpffarbe, 'wahl' = der Spieler wählt sie, null = keine
    *   allein    einer gegen drei      ruf   mit gerufener Sau
@@ -25,6 +26,9 @@
   const ARTEN = {
     ramsch: { rang: 0, name: 'Ramsch', herren: 'OU', trumpf: 'H', jeder: true },
     sauspiel: { rang: 1, name: 'Sauspiel', herren: 'OU', trumpf: 'H', ruf: true, grund: 1, laufAb: 3, laufMax: 14 },
+    farbgeier: { rang: 1.2, name: 'Farbgeier', herren: 'O', trumpf: 'wahl', allein: true, extra: true, grund: 5, laufAb: 2, laufMax: 8 },
+    farbwenz: { rang: 1.4, name: 'Farbwenz', herren: 'U', trumpf: 'wahl', allein: true, extra: true, grund: 5, laufAb: 2, laufMax: 8 },
+    geier: { rang: 1.6, name: 'Geier', herren: 'O', trumpf: null, allein: true, extra: true, grund: 5, laufAb: 2, laufMax: 4 },
     wenz: { rang: 2, name: 'Wenz', herren: 'U', trumpf: null, allein: true, grund: 5, laufAb: 2, laufMax: 4 },
     solo: { rang: 3, name: 'Solo', herren: 'OU', trumpf: 'wahl', allein: true, grund: 5, laufAb: 3, laufMax: 8 },
     wenztout: { rang: 4, name: 'Wenz-Tout', herren: 'U', trumpf: null, allein: true, tout: true, grund: 5, laufAb: 2, laufMax: 4 },
@@ -40,6 +44,9 @@
     { id: 'kontra', name: 'Kontra', werte: [[true, 'An'], [false, 'Aus']] },
     { id: 'laufende', name: 'Laufende', werte: [[true, 'An'], [false, 'Aus']] },
     { id: 'tout', name: 'Tout', werte: [[true, 'An'], [false, 'Aus']] },
+    { id: 'geier', name: 'Geier', werte: [[true, 'An'], [false, 'Aus']] },
+    { id: 'farbwenz', name: 'Farbwenz', werte: [[true, 'An'], [false, 'Aus']] },
+    { id: 'farbgeier', name: 'Farbgeier', werte: [[true, 'An'], [false, 'Aus']] },
     { id: 'spiele', name: 'Anzahl Spiele', werte: [[16, '16'], [8, '8'], [32, '32'], [0, 'Endlos']] },
   ];
   const pruefen = (x) => Object.fromEntries(SCHALTER.map((s) => [s.id, s.werte.some(([w]) => w === (x || {})[s.id]) ? x[s.id] : s.werte[0][0]]));
@@ -92,19 +99,20 @@
   const erlaubt = (hand, liegt, sp, gesucht) => hand.filter((c) => !verbot(c, hand, liegt, sp, gesucht));
 
   /* ---------- Was kann man mit einem Blatt ansagen? ---------- */
-  const eigene = (hand, f) => hand.some((c) => c[0] === f && c[1] !== 'O' && c[1] !== 'U');
+  const eigene = (hand, f, herren = 'OU') => hand.some((c) => c[0] === f && !herren.includes(c[1]));
   /** Farben, deren Sau gerufen werden darf. */
   const rufbar = (hand) => ['E', 'G', 'S'].filter((f) => !hand.includes(f + 'A') && eigene(hand, f));
-  const soloFarben = (hand) => FARBEN.filter((f) => eigene(hand, f));
+  /** Farben, die bei dieser Spielart Trumpf werden dürfen. */
+  const soloFarben = (hand, art = 'solo') => FARBEN.filter((f) => eigene(hand, f, ARTEN[art].herren));
   const istSie = (hand) => hand.length === 8 && hand.every((c) => c[1] === 'O' || c[1] === 'U');
   /** Erlaubte Spielarten mit diesem Blatt, von niedrig nach hoch. */
-  const moeglich = (hand, rules) => ANSAGBAR.filter((a) => (!ARTEN[a].tout || rules.tout) && (!ARTEN[a].ruf || rufbar(hand).length) && (ARTEN[a].trumpf !== 'wahl' || soloFarben(hand).length));
+  const moeglich = (hand, rules) => ANSAGBAR.filter((a) => (!ARTEN[a].tout || rules.tout) && (!ARTEN[a].extra || rules[a]) && (!ARTEN[a].ruf || rufbar(hand).length) && (ARTEN[a].trumpf !== 'wahl' || soloFarben(hand, a).length));
   /** Ist das ein gültiges Spiel für dieses Blatt? Liefert es bereinigt zurück oder null. */
   function spielPruefen(x, hand, rules) {
     if (!x || !moeglich(hand, rules).includes(x.art)) return null;
     const a = ARTEN[x.art];
     if (a.ruf) return rufbar(hand).includes(x.farbe) ? { art: x.art, sau: x.farbe + 'A' } : null;
-    if (a.trumpf === 'wahl') return soloFarben(hand).includes(x.farbe) ? { art: x.art, farbe: x.farbe } : null;
+    if (a.trumpf === 'wahl') return soloFarben(hand, x.art).includes(x.farbe) ? { art: x.art, farbe: x.farbe } : null;
     return { art: x.art };
   }
   const spielName = (sp) => (sp.sau ? `Sauspiel auf die ${name(sp.sau)}` : sp.farbe ? `${FARBNAME[sp.farbe]}-${ARTEN[sp.art].name}` : ARTEN[sp.art].name);

@@ -1,4 +1,6 @@
 /* Startseite „Kartenrunde“. Knöpfe und Dialoge kommen aus style.css. */
+@font-face{font-family:Oleo;src:url(fonts/oleo.woff2);font-weight:700;font-display:swap}
+.start [hidden]{display:none!important}
 body.start{--deep:#0a0f14;min-height:100dvh;height:auto}
 body.start:before{background:url(img/start-hintergrund.webp) center/cover}
 .start main{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,2dvh,22px);padding:max(10px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
@@ -8,7 +10,20 @@ body.start:before{background:url(img/start-hintergrund.webp) center/cover}
 .ecke button:hover{background:#1c2a24}.ecke svg{display:block;width:100%;height:100%;fill:currentColor}
 .ecke .da:after{content:"";position:absolute;margin:-10px 0 0 10px;width:12px;height:12px;border-radius:50%;background:#6fd07c;border:2px solid #0a0f12}
 
-.kacheln{--k:min(14.6vw,45dvh,320px);display:grid;grid-template-columns:repeat(6,var(--k));gap:calc(var(--k)*.07)}
+.kacheln{--k:min(21.5vw,46dvh,360px);display:grid;grid-template-columns:repeat(auto-fit,var(--k));justify-content:center;gap:calc(var(--k)*.07)}
+.kacheln[data-n="1"],.kacheln[data-n="2"]{--k:min(31vw,46dvh,400px)}
+.gruppen,.gruppe{width:100%}.gruppe{display:grid;gap:clamp(8px,2dvh,20px);justify-items:center}.gruppe .kacheln{width:100%}
+/* Kategorien: das Bild füllt die Kachel oben ganz aus und läuft unten in ihre Farbe über */
+.gruppen.kacheln[data-n]{--k:min(36vw,48dvh,460px)}
+.gruppen .kachel{padding:0 0 calc(var(--k)*.06);gap:calc(var(--k)*.015);overflow:hidden;background:#041c11}.gruppen .g-gluecksspiel{background:#14060a}
+.gbild{display:block;width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 93%,#0000);mask-image:linear-gradient(#000 93%,#0000)}
+.gruppen .spielen{width:78%;min-height:calc(var(--k)*.125);font-size:max(13px,calc(var(--k)*.052));white-space:nowrap}
+.gkopf{position:relative;display:flex;align-items:center;justify-content:center;width:min(100%,calc(86vw + 60px));min-height:50px}.gkopf .zurueck{position:absolute;left:0;display:inline-flex;align-items:center;text-decoration:none}.gkopf .zurueck:before{content:"";width:.6em;height:.6em;margin-right:.5em;border:solid currentColor;border-width:0 0 2.5px 2.5px;transform:rotate(45deg)}
+.gkopf h2{font-family:Oleo,Kreide,cursive;font-weight:700;background:linear-gradient(#fff0c0 14%,#f1c667 50%,#b9771f 88%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gkopf h2{margin:0;padding:.05em .15em .15em;font-size:clamp(30px,5dvh,48px);line-height:1.1;text-shadow:none;filter:drop-shadow(0 2px 2px #000) drop-shadow(0 0 7px #000)}
+.k-blackjack .karten .kb{width:33cqw;margin-left:-16.5cqw}
+.k-blackjack .karten .kb:nth-child(1){transform:translateX(-12cqw) rotate(-9deg)}.k-blackjack .karten .kb:nth-child(2){transform:translateX(12cqw) rotate(8deg)}
+.lorbeer{width:12%;left:8%;top:12cqw}
 .kachel{position:relative;display:grid;justify-items:center;gap:calc(var(--k)*.04);padding:calc(var(--k)*.04) calc(var(--k)*.03) calc(var(--k)*.055);border-radius:calc(var(--k)*.095);border:3px solid #d5a550;color:#fdf0cf;text-decoration:none;touch-action:manipulation;
   background:radial-gradient(120% 90% at 50% 20%,#123421,#07170d);box-shadow:inset 0 0 0 1px #6b4715,0 0 0 1px #6b4715,0 12px 30px #000b;transition:transform .15s,border-color .15s}
 .k-stiche{background:radial-gradient(120% 90% at 50% 20%,#241a44,#0d0a18)}
@@ -22,18 +37,14 @@ body.start:before{background:url(img/start-hintergrund.webp) center/cover}
 .karten.eigen .kb{width:38cqw;margin-left:-19cqw;top:2.5cqw;aspect-ratio:351/450;border-radius:8.8%/6.9%}.karten.eigen .kb:nth-child(1){transform:translateX(-19cqw) rotate(-13deg)}.karten.eigen .kb:nth-child(3){transform:translateX(19cqw) rotate(13deg)}
 .name{z-index:5;bottom:0;left:50%;transform:translateX(-50%)}
 .k-watten .name{width:90%}.k-schwimmen .name{width:93%}.k-stiche .name{width:66%}
-.k-schafkopf{background:radial-gradient(120% 90% at 50% 20%,#4a1c16,#160706)}
-.k-blackjack{background:radial-gradient(120% 90% at 50% 20%,#2a2a33,#0b0b10)}
-.k-schafkopf strong.name,.k-blackjack strong.name,.k-musikquiz strong.name{font-size:21cqw;bottom:1cqw;padding:.02em 0 .12em;background:linear-gradient(#fff3c9 12%,#eec266 48%,#a9691f 78%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 .5cqw .3cqw #1a0805) drop-shadow(0 0 1.6cqw #1a0805) drop-shadow(0 0 1cqw #000)}
-.k-musikquiz{background:radial-gradient(120% 90% at 50% 20%,#43277f,#120b2b)}
-.scheibe{left:50%;top:1cqw;width:56cqw;aspect-ratio:1;margin-left:-28cqw;border-radius:50%;box-shadow:0 1.2cqw 3cqw #000a;background:radial-gradient(circle,#fff 0 3%,#ff5d73 3.5% 32%,#0000 33%),conic-gradient(from 20deg,#fff0,#ffffff38 8%,#fff0 16% 50%,#ffffff30 58%,#fff0 66%),repeating-radial-gradient(circle,#0c0818 0 1.6cqw,#1d1533 1.6cqw 1.9cqw)}
+.k-schafkopf{background:radial-gradient(120% 90% at 50% 20%,#3a0c10,#24070a)}.k-schafkopf .name{width:86%}
+.k-blackjack{background:radial-gradient(120% 90% at 50% 20%,#08301f,#04180d)}.k-blackjack .name{width:86%;bottom:-1cqw}
 strong.name{width:100%!important;text-align:center;font:700 19cqw/1 Gotisch,serif;color:#f3cf85;text-shadow:0 2px 4px #000}
 .welle{z-index:4;width:96%;left:2%;bottom:20cqw}
 .hut{z-index:4;width:36%;left:2%;bottom:14cqw;transform:rotate(-6deg)}.uhr{z-index:4;width:14%;right:3%;bottom:4cqw}
 .spielen{display:flex;align-items:center;justify-content:center;gap:.45em;width:62%;min-height:calc(var(--k)*.135);border-radius:99px;border:2px solid #d5a550;background:linear-gradient(#1c6b3c,#0a3a1e 55%,#07301a);box-shadow:inset 0 2px 3px #ffffff30,0 3px 8px #000a;font-weight:700;font-size:calc(var(--k)*.066);text-shadow:0 1px 3px #000}
 .spielen svg{width:.95em;height:.95em;fill:currentColor}.kachel:hover .spielen{background:linear-gradient(#268a4f,#0e4d29 55%,#0a3f22)}
-.planung{margin:0;display:flex;align-items:center;gap:22px;padding:clamp(6px,1.6dvh,18px) clamp(28px,5vw,80px);border:2px dashed #d5a55099;border-radius:22px;background:#07170dcc;color:#ecd9ae;font-weight:600;font-size:clamp(15px,2.2dvh,19px);line-height:1.25}
-.planung span{display:grid;place-items:center;width:2.4em;height:2.4em;border-radius:50%;border:2px solid #d5a55055;font-size:1.25em;font-weight:700;line-height:1}
+.planung{margin:0;padding:9px 26px;border:2px dashed #d5a55099;border-radius:18px;background:#07170dcc;color:#ecd9ae;font-weight:600;font-size:clamp(15px,2.2dvh,18px)}
 .start dialog{box-shadow:0 0 0 3px #b98d3e,0 0 0 11px #14241c,0 0 0 13px #060d0a,0 24px 80px #000c}
 #dlg-einst{min-width:min(400px,92vw)}#dlg-einst .volrow{align-items:center;gap:14px;margin:4px 0 12px}#dlg-einst .volrow input{flex:1;width:auto}#dlg-einst .volrow .btn{flex:none;min-width:118px}
 
@@ -44,17 +55,27 @@ strong.name{width:100%!important;text-align:center;font:700 19cqw/1 Gotisch,seri
 .appbild{display:block;margin:0 auto 10px}
 
 @media(max-aspect-ratio:4/5){body.start:before{background:url(img/start-hintergrund-hoch.webp) center/100% 100%}}
-@media(min-width:701px) and (max-aspect-ratio:4/5){.start h1 img{width:min(80vw,46dvh)}.start main{gap:2.5dvh}.kacheln{--k:min(29vw,30dvh);grid-template-columns:repeat(3,var(--k))}}
+@media(min-width:701px) and (max-aspect-ratio:4/5){.start h1 img{width:min(80vw,46dvh)}.start main{gap:2.5dvh}.kacheln{--k:min(40vw,30dvh);grid-template-columns:repeat(2,var(--k))}.kacheln[data-n="1"]{--k:min(60vw,40dvh);grid-template-columns:var(--k)}.kacheln[data-n="2"]{--k:min(42vw,34dvh)}.gruppen.kacheln[data-n]{--k:min(44vw,36dvh)}}
 /* Handy hochkant: Kacheln untereinander, Bild links, Knopf rechts */
 @media(max-width:700px) and (orientation:portrait){
   .start main{justify-content:flex-start;padding-top:calc(62px + env(safe-area-inset-top));gap:12px}
   .start h1 img{width:min(88vw,46dvh)}
   .ecke button{width:46px;height:46px;padding:10px}
-  .kacheln{--h:clamp(118px,19.5dvh,190px);grid-template-columns:min(100%,460px);justify-content:center;width:100%;gap:11px}
+  .kacheln,.kacheln[data-n]{--h:clamp(78px,min(13.2dvh,16dvh - 24px),170px);grid-template-columns:min(100%,460px);width:100%;gap:10px}
   .kachel{grid-template-columns:calc(var(--h)*1.22) minmax(0,1fr);align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:24px}
   .spielen{width:100%;min-height:52px;font-size:19px}
-  .unten{width:min(100%,460px);flex-wrap:nowrap;gap:10px}.abendlink{flex:1.5;padding:9px 14px;gap:11px;border-radius:18px;font-size:14px}.planung{flex:1;font-size:14px;padding:7px 10px;gap:9px;border-radius:18px}.planung span{width:1.7em;height:1.7em;flex:none}
-  .kacheln{--h:clamp(88px,10dvh,170px);gap:9px}
-  .planung{justify-content:center;text-align:center}.planung span{display:none}
+  .drin h1 img{width:min(62vw,30dvh)}
+  .gkopf .zurueck{width:48px;height:48px;padding:0;justify-content:center;font-size:0;border-radius:50%}.gkopf .zurueck:before{width:13px;height:13px;margin:0 0 0 5px}
+  .gruppen.kacheln[data-n]{--k:min(86vw,34.5dvh);grid-template-columns:var(--k)}.gruppen .kachel{grid-template-columns:1fr;padding:0 0 12px;gap:4px}.gruppen .spielen{min-height:44px;font-size:max(15px,calc(var(--k)*.054))}
+  /* Nur ein oder zwei Spiele: großes Bild, Knopf darunter */
+  .gruppe .kacheln[data-n="1"],.gruppe .kacheln[data-n="2"]{--k:min(84vw,44dvh,400px);grid-template-columns:var(--k);justify-content:center}
+  .gruppe .kacheln[data-n="1"] .kachel,.gruppe .kacheln[data-n="2"] .kachel{grid-template-columns:1fr;padding:10px 10px 16px}.gruppe .kacheln[data-n="1"] .spielen,.gruppe .kacheln[data-n="2"] .spielen{width:70%}
+  .gruppe .kacheln[data-n="2"]{--k:min(70vw,29dvh)}
+  .unten{width:min(100%,460px)}.abendlink{flex:1;justify-content:center;padding:10px 14px}
 }
+/* Kleine Handys: alles auf eine Seite */
+@media(max-width:700px) and (max-height:780px) and (orientation:portrait){.start h1 img{width:min(58vw,30dvh)}.start main{gap:9px}.gruppen.kacheln[data-n]{--k:min(86vw,31dvh);gap:9px}.gruppen .kachel{padding-bottom:9px}.gruppen .spielen{width:92%;min-height:42px;font-size:13px}.abendlink{padding:6px 14px}}
+/* Handy quer */
+@media(max-height:480px) and (orientation:landscape){.start main{gap:6px;padding-top:6px;padding-bottom:8px}.start h1 img{width:58dvh}.drin h1{display:none}.kacheln,.kacheln[data-n]{--k:min(21.5vw,50dvh)}.gruppen.kacheln[data-n]{--k:min(34vw,62dvh)}.abendlink{padding:4px 22px;font-size:13px}.gkopf{min-height:46px}.planung{padding:5px 20px}}
 @media(prefers-reduced-motion:reduce){.kachel,.kachel:hover{transform:none;transition:none}}
+.quizlink{background:linear-gradient(#43277f,#1a0f3d)}.quizlink:hover{background:linear-gradient(#54339c,#241650)}

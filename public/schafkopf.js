@@ -220,10 +220,10 @@ const BEGRIFFE = {
   Schmieren: ['Schmieren', 'Du legst eine Karte mit vielen Augen, also Sau oder Zehn, auf einen Stich, den dein Partner macht. So zählen die Augen für eure Seite.'],
   Schneider: ['Schneider', 'Eine Seite verliert besonders hoch. Hat die Spielerseite beim Sieg mindestens 91 Augen oder die Gegenseite mindestens 90, gibt es einen Punkt dazu.'],
   Schwarz: ['Schwarz', 'Eine Seite macht alle acht Stiche. Das gibt zwei Punkte dazu und ersetzt den Schneider.'],
-  Laufende: ['Laufende', 'Hat eine Seite nach dem Austeilen die höchsten Trümpfe ohne Lücke, zählt jeder davon einen Punkt extra, und zwar für den Gewinner. Beim Sauspiel und Solo ab drei, beim Wenz ab zwei.'],
+  Laufende: ['Laufende', 'Hat eine Seite nach dem Austeilen die höchsten Trümpfe ohne Lücke, zählt jeder davon einen Punkt extra, und zwar für den Gewinner. Beim Sauspiel und Solo ab drei, bei Wenz, Geier, Farbwenz und Farbgeier ab zwei.'],
   Davonlaufen: ['Davonlaufen', 'Wer die gerufene Sau und insgesamt mindestens vier Karten dieser Farbe hat, darf beim ersten Mal eine kleinere davon anspielen. Danach ist die Sau eine normale Karte.'],
   Augen: ['Augen', 'So viel sind die Karten im Stich wert: Sau 11, Zehn 10, König 4, Ober 3, Unter 2, der Rest nichts. Zusammen sind es 120.'],
-  Trumpf: ['Trumpf', 'Trümpfe stechen alle anderen Karten. Beim Sauspiel sind das alle Ober, alle Unter und Herz. Beim Wenz nur die Unter. Beim Solo Ober, Unter und die angesagte Farbe.'],
+  Trumpf: ['Trumpf', 'Trümpfe stechen alle anderen Karten. Beim Sauspiel sind das alle Ober, alle Unter und Herz. Beim Wenz nur die Unter, beim Geier nur die Ober. Beim Solo Ober, Unter und die angesagte Farbe. Farbwenz und Farbgeier sind wie Wenz und Geier, aber mit einer Trumpffarbe dazu.'],
   Kontra: ['Kontra und Retour', 'Glaubt ein Gegner, dass der Spieler verliert, gibt er Kontra. Dann zählt alles doppelt. Gibt der Spieler Retour, zählt es vierfach.'],
 };
 const WORT = /\b(Schmieren|schmieren|Schneider|Schwarz|Laufende|Davonlaufen|Kontra)\b/;
@@ -239,26 +239,45 @@ function lernText(ziel, text) {
 /** Alle Trümpfe des laufenden Spiels als Karten, der stärkste zuerst. Vor der Ansage wie beim Sauspiel. */
 function trumpfTafel() {
   const g = state && state.game, sp = (g && g.spiel) || { art: 'sauspiel' }, { herren } = R.ARTEN[sp.art], f = R.trumpffarbe(sp), box = el('div', 'folge');
-  box.append(el('h3', '', `Trümpfe beim ${sp.art === 'sie' ? 'Solo' : sp.sau ? 'Sauspiel' : R.spielName(sp)}`), el('p', '', `Links ist am stärksten. ${herren === 'U' ? 'Bei den Untern' : 'Bei Obern und Untern'} gilt immer: Eichel, Laub, Herz, Schell.`));
+  box.append(el('h3', '', `Trümpfe beim ${sp.art === 'sie' ? 'Solo' : sp.sau ? 'Sauspiel' : R.spielName(sp)}`), el('p', '', `Links ist am stärksten. ${herren === 'U' ? 'Bei den Untern' : herren === 'O' ? 'Bei den Obern' : 'Bei Obern und Untern'} gilt immer: Eichel, Laub, Herz, Schell.`));
   const reihe = (t, karten) => { const z = el('div', 'folge-reihe'), k = el('div', 'kk'); k.innerHTML = karten.map((c) => Cards.svg(c)).join(''); z.append(el('b', '', t), k); box.append(z); };
   const alle = R.truempfe(sp), name = { O: 'Ober', U: 'Unter' }; let n = 1;
   for (const w of herren) reihe(`${n++}. ${name[w]}`, alle.filter((c) => c[1] === w));
   if (f) reihe(`${n}. ${R.FARBNAME[f]}`, alle.filter((c) => !herren.includes(c[1])));
-  if (herren === 'U') box.append(el('p', '', 'Ober sind beim Wenz kein Trumpf.'));
+  if (herren.length === 1) box.append(el('p', '', `${herren === 'U' ? 'Ober' : 'Unter'} sind beim ${R.ARTEN[sp.art].name} ${f ? `nur in ${R.FARBNAME[f]} Trumpf und stehen dort` : 'kein Trumpf und stehen in ihrer Farbe'} zwischen König und Neun.`));
+  return box;
+}
+/** Kurz, was man spielen kann, von niedrig nach hoch. Nur was am Tisch eingeschaltet ist. */
+function spielTafel() {
+  const r = (state && state.rules) || R.STANDARD, box = el('div', 'arten'), T = [
+    ['Sauspiel', 'Zwei gegen zwei. Du rufst eine Sau, und wer sie hat, spielt mit dir. Trumpf sind Ober, Unter und Herz.'],
+    r.farbgeier && ['Farbgeier', 'Allein gegen drei. Trumpf sind die Ober und eine Farbe, die du wählst.'],
+    r.farbwenz && ['Farbwenz', 'Allein gegen drei. Trumpf sind die Unter und eine Farbe, die du wählst.'],
+    r.geier && ['Geier', 'Allein gegen drei. Trumpf sind nur die vier Ober.'],
+    ['Wenz', 'Allein gegen drei. Trumpf sind nur die vier Unter.'],
+    ['Solo', 'Allein gegen drei. Trumpf sind Ober, Unter und eine Farbe, die du wählst.'],
+    r.tout && ['Wenz-Tout und Solo-Tout', 'Wie Wenz und Solo, aber du musst alle acht Stiche machen. Zählt doppelt.'],
+    ['Sie', 'Alle Ober und Unter auf einer Hand. Sofort gewonnen.'],
+    r.weiter === 'ramsch' && ['Ramsch', 'Kommt, wenn niemand spielen will. Jeder für sich, und wer die meisten Augen hat, verliert.'],
+  ].filter(Boolean);
+  box.append(el('h3', '', 'Spielarten'), el('p', '', `Von niedrig nach hoch${r.weiter === 'ramsch' ? ', Ramsch steht außer der Reihe' : ''}.`), ...T.map(([t, x]) => { const p = el('p'); p.append(el('b', '', `${t}: `), x); return p; }), el('h3', '', 'Begriffe'));
   return box;
 }
 function openBegriff(k) {
   const d = $('dlg-begriffe'), box = el('div', 'begriffe');
   for (const [id, [t, x]] of Object.entries(BEGRIFFE)) { const p = el('details'); p.name = 'begriff'; p.open = id === k; p.append(el('summary', '', t), el('p', '', x)); box.append(p); }
-  $('begriffe').replaceChildren(...(k ? [box] : [trumpfTafel(), box]));
+  $('begriffe').replaceChildren(...(k ? [box] : [trumpfTafel(), spielTafel(), box]));
   if (!d.open) d.showModal();
+  if (!k) d.scrollTop = 0; // sonst springt der Browser zur ersten antippbaren Zeile
 }
 $('btn-begriffe').onclick = $('i-folge').onclick = () => openBegriff();
 $('btn-lern').onclick = () => { lernen = !lernen; store.set('localStorage', 'schafkopf-lernhilfe', lernen ? null : false); renderMenu(); if (state && state.game) renderAll(); };
 
 /* ---------- Regeln: Auswahl und Erklärung ---------- */
 const anders = (r) => R.SCHALTER.filter((s) => r[s.id] !== s.werte[0][0]);
-const regelKurz = (r) => [r.spiele ? `${r.spiele} Spiele` : 'ohne Ende', r.weiter === 'ramsch' && 'mit Ramsch', !r.kontra && 'ohne Kontra', !r.laufende && 'ohne Laufende', !r.tout && 'ohne Tout'].filter(Boolean).join(', ');
+/** Eingeschaltete Zusatzspiele: Farbgeier, Farbwenz, Geier. */
+const extras = (r) => R.ANSAGBAR.filter((a) => R.ARTEN[a].extra && r[a]);
+const regelKurz = (r) => [r.spiele ? `${r.spiele} Spiele` : 'ohne Ende', r.weiter === 'ramsch' && 'mit Ramsch', !r.kontra && 'ohne Kontra', !r.laufende && 'ohne Laufende', !r.tout && 'ohne Tout', ...R.ANSAGBAR.filter((a) => R.ARTEN[a].extra && !r[a]).map((a) => `ohne ${R.ARTEN[a].name}`)].filter(Boolean).join(', ');
 function renderRegeln() {
   const r = state.rules, fokus = document.activeElement && document.activeElement.dataset.k;
   $('schalter').replaceChildren(...R.SCHALTER.map((s) => {
@@ -279,21 +298,24 @@ function regelText(r) {
     ['Karten', 'Ihr seid zu viert, jeder hat acht Karten. Augen: Sau 11, Zehn 10, König 4, Ober 3, Unter 2, Neun, Acht und Sieben 0.'],
     ['Sauspiel', 'Zwei gegen zwei. Trumpf sind alle Ober, dann alle Unter, jeweils Eichel, Laub, Herz, Schell, danach Herz von der Sau bis zur Sieben. Der Spieler ruft eine Sau, und wer sie hat, ist sein Partner.'],
     ['Wenz', 'Einer gegen drei. Trumpf sind nur die vier Unter. Herz ist eine normale Farbe. Ober stehen in ihrer Farbe zwischen König und Neun.'],
+    r.geier && ['Geier', 'Wie der Wenz, aber Trumpf sind nur die vier Ober. Unter stehen in ihrer Farbe zwischen König und Neun.'],
+    r.farbwenz && ['Farbwenz', 'Einer gegen drei. Trumpf sind die vier Unter und danach die Farbe, die der Spieler wählt: Sau, Zehn, König, Ober, Neun, Acht, Sieben. Du brauchst mindestens eine Karte dieser Farbe, die kein Unter ist.'],
+    r.farbgeier && ['Farbgeier', 'Einer gegen drei. Trumpf sind die vier Ober und danach die Farbe, die der Spieler wählt: Sau, Zehn, König, Unter, Neun, Acht, Sieben. Du brauchst mindestens eine Karte dieser Farbe, die kein Ober ist.'],
     ['Solo', 'Einer gegen drei. Wie beim Sauspiel, aber statt Herz ist die gewählte Farbe Trumpf. Auch Herz geht. Du brauchst mindestens eine Karte dieser Farbe, die kein Ober oder Unter ist.'],
-    ['Andere Farben', 'Beim Sauspiel und Solo gilt: Sau, Zehn, König, Neun, Acht, Sieben. Beim Wenz kommt der Ober nach dem König.'],
-    r.tout && ['Tout', 'Wenz oder Solo mit dem Versprechen, alle acht Stiche zu machen. Klappt das nicht, verlierst du. Es zählt doppelt, Schneider und Schwarz gibt es nicht.'],
+    ['Andere Farben', `Beim Sauspiel und Solo gilt: Sau, Zehn, König, Neun, Acht, Sieben. Beim Wenz${r.farbwenz ? ' und Farbwenz' : ''} kommt der Ober nach dem König.${r.geier || r.farbgeier ? ` Beim ${[r.geier && 'Geier', r.farbgeier && 'Farbgeier'].filter(Boolean).join(' und ')} kommt der Unter nach dem König.` : ''}`],
+    r.tout && ['Tout', 'Wenz oder Solo mit dem Versprechen, alle acht Stiche zu machen. Klappt das nicht, verlierst du. Es zählt doppelt, Schneider und Schwarz gibt es nicht.' + (extras(r).length ? ' Geier, Farbwenz und Farbgeier gibt es nicht als Tout.' : '')],
     ['Sie', `Alle vier Ober und alle vier Unter auf einer Hand. Das wird sofort aufgedeckt und ist gewonnen. Es gibt ${r.laufende ? 52 : 20} Punkte von jedem.`],
-    ['Ansagen', `Links vom Geber beginnt es. Jeder sagt „Weiter“ oder „Ich spiele“. Willst du nach einem andern spielen, brauchst du eine höhere Spielart. Die Reihenfolge ist Sauspiel, Wenz, Solo${r.tout ? ', Wenz-Tout, Solo-Tout' : ''}. Der andere gibt ab oder hält dagegen, bis einer nachgibt. Bei gleicher Spielart hat Vorrang, wer früher sitzt.`],
+    ['Ansagen', `Links vom Geber beginnt es. Jeder sagt „Weiter“ oder „Ich spiele“. Willst du nach einem andern spielen, brauchst du eine höhere Spielart. Die Reihenfolge ist ${R.ANSAGBAR.filter((a) => (!R.ARTEN[a].extra || r[a]) && (!R.ARTEN[a].tout || r.tout)).map((a) => R.ARTEN[a].name).join(', ')}. Der andere gibt ab oder hält dagegen, bis einer nachgibt. Bei gleicher Spielart hat Vorrang, wer früher sitzt.`],
     ['Alle sagen „Weiter“', r.weiter === 'ramsch' ? 'Dann wird Ramsch gespielt.' : 'Dann wird neu gegeben, und der Nächste ist Geber. Das zählt nicht als Spiel.'],
     ['Sau rufen', 'Du kannst Eichel, Laub oder Schell rufen, nie Herz. Die Sau darfst du nicht selbst haben, und du brauchst eine Karte dieser Farbe, die kein Ober oder Unter ist.'],
-    ['Gerufene Sau', 'Wird ihre Farbe zum ersten Mal angespielt, muss die Sau gelegt werden. Spielst du als Partner diese Farbe selbst an, muss es die Sau sein. Vorher darfst du sie nicht abwerfen, außer sie ist deine letzte Karte.'],
+    ['Gerufene Sau', 'Wird ihre Farbe zum ersten Mal angespielt, muss die Sau gelegt werden. Spielst du als Partner des Spielers diese Farbe selbst an, muss es die Sau sein. Vorher darfst du sie nicht abwerfen, außer sie ist deine letzte Karte.'],
     ['Davonlaufen', 'Hast du mindestens vier Karten der gerufenen Farbe mit der Sau, darfst du beim ersten Mal eine kleinere davon anspielen. Danach ist die Sau eine normale Karte.'],
     ['Bedienen', 'Ist Trumpf angespielt, musst du Trumpf legen. Ist eine Farbe angespielt, musst du diese Farbe legen. Hast du nichts davon, darfst du alles legen. Stechen musst du nie. Trümpfe zählen nie als Karten ihrer Farbe.'],
     ['Stich', 'Der höchste Trumpf gewinnt. Liegt keiner, gewinnt die höchste Karte der angespielten Farbe. Wer den Stich macht, spielt als Nächster aus.'],
     r.kontra && ['Kontra', 'Solange höchstens die erste Karte liegt, darf ein Gegner Kontra geben. Dann zählt alles doppelt. Der Spieler darf vor der zweiten Karte mit Retour antworten, dann zählt es vierfach.'],
-    ['Punkte', 'Sauspiel 1, Wenz 5, Solo 5. Schneider gibt 1 dazu, Schwarz 2. Beim Sauspiel zahlt jeder Verlierer an einen Gewinner. Wer allein spielt, bekommt den Betrag von jedem der drei oder zahlt ihn an jeden.'],
+    ['Punkte', `Sauspiel 1, ${liste(['Wenz', ...extras(r).map((a) => R.ARTEN[a].name).reverse(), 'Solo'])} je 5. Schneider gibt 1 dazu, Schwarz 2. Beim Sauspiel zahlt jeder Verlierer an einen Gewinner. Wer allein spielt, bekommt den Betrag von jedem der drei oder zahlt ihn an jeden.`],
     ['Schneider und Schwarz', 'Schneider: Die Spielerseite gewinnt mit mindestens 91 Augen, die Gegenseite mit mindestens 90. Schwarz: Eine Seite macht alle acht Stiche. Dann zählt der Schneider nicht extra.'],
-    r.laufende && ['Laufende', 'Hat eine Seite nach dem Austeilen die höchsten Trümpfe ohne Lücke, gibt jeder 1 Punkt dazu. Beim Sauspiel ab 3 und höchstens 14, beim Solo ab 3 und höchstens 8, beim Wenz ab 2 und höchstens 4. Sie zählen immer für den Gewinner.'],
+    r.laufende && ['Laufende', `Hat eine Seite nach dem Austeilen die höchsten Trümpfe ohne Lücke, gibt jeder 1 Punkt dazu. Beim Sauspiel ab 3 und höchstens 14, beim Solo ab 3 und höchstens 8, beim Wenz${r.geier ? ' und Geier' : ''} ab 2 und höchstens 4${r.farbwenz || r.farbgeier ? `, beim ${[r.farbwenz && 'Farbwenz', r.farbgeier && 'Farbgeier'].filter(Boolean).join(' und ')} ab 2 und höchstens 8` : ''}. Sie zählen immer für den Gewinner.`],
     r.weiter === 'ramsch' && ['Ramsch', 'Jeder spielt für sich, Trumpf wie beim Sauspiel. Wer die meisten Augen hat, zahlt jedem 1 Punkt. Bei gleichen Augen verliert, wer mehr Stiche hat, dann mehr Trümpfe, dann den höchsten Trumpf. Jeder Spieler ohne Stich verdoppelt. Wer alle acht Stiche macht, bekommt von jedem 7 Punkte.'],
   ].filter(Boolean);
   $('regeltext').replaceChildren(el('p', 'regelname', `Eingestellt: ${regelKurz(r)}.`), ...T.map(([t, x]) => { const p = el('p'); p.append(el('b', '', t + ': '), x); return p; }));
@@ -381,7 +403,7 @@ const minus = (p) => String(p).replace('-', '−');
 // Plätze der andern im Uhrzeigersinn ab links von mir (0 bis 1) und wo ihre Karte im Stich liegt, in Kartenbreiten
 const PLATZ = [[null, [0, 0.55]], [[0, 0.8], [-0.86, 0.06]], [[0.5, 0], [0, -0.55]], [[1, 0.8], [0.86, 0.06]]];
 const platzVon = (seat, s = state) => PLATZ[(seat - s.seat + 4) % 4];
-const EIN = { sauspiel: 'ein Sauspiel', wenz: 'einen Wenz', solo: 'ein Solo', wenztout: 'einen Wenz-Tout', solotout: 'ein Solo-Tout' };
+const EIN = { sauspiel: 'ein Sauspiel', wenz: 'einen Wenz', geier: 'einen Geier', farbwenz: 'einen Farbwenz', farbgeier: 'einen Farbgeier', solo: 'ein Solo', wenztout: 'einen Wenz-Tout', solotout: 'ein Solo-Tout' };
 
 let gehoben = null;         // Karte, die beim Vertippschutz auf den zweiten Tipp wartet
 let sicher = null;          // Knopf, der auf den zweiten Tipp wartet
@@ -412,11 +434,10 @@ function renderInfo() {
     if (f) { a.lastChild.insertAdjacentHTML('beforeend', Cards.icon(f)); a.lastChild.append(sp.sau ? R.name(sp.sau) : R.spielName(sp)); }
   }
   const h = $('i-folge'); h.hidden = !lernen; // Lernhilfe: Stärke der Ober und Unter
-  h.innerHTML = `<span>${sp && R.ARTEN[sp.art].herren === 'U' ? 'Unter' : 'Ober vor Unter'}, jeweils</span>${R.FARBEN.map((f) => Cards.icon(f)).join('<i>&gt;</i>')}`;
+  h.innerHTML = `<span>${sp ? { U: 'Unter', O: 'Ober', OU: 'Ober vor Unter' }[R.ARTEN[sp.art].herren] : 'Ober vor Unter'}, jeweils</span>${R.FARBEN.map((f) => Cards.icon(f)).join('<i>&gt;</i>')}`;
   h.setAttribute('aria-label', 'Reihenfolge der Trümpfe: Eichel, Laub, Herz, Schell. Antippen für alle Trümpfe.');
   const n = [`Spiel ${g.nr}${g.spieleGesamt ? ` von ${g.spieleGesamt}` : ''}`];
   if (spieltGerade(g)) n.push(`Stich ${g.stichNr} von 8`);
-  if (sp && g.partner != null) n.push(`Partner: ${ichOder(g.partner)}`);
   b.replaceChildren(el('span', '', n.join(', ')));
   if (g.kontra != null) b.append(el('b', '', g.retour ? 'Retour, zählt vierfach' : `Kontra von ${g.kontra === state.seat ? 'dir' : nm(g.kontra)}`));
 }
@@ -444,8 +465,8 @@ function renderSitze() {
     d.box.className = `${i === me ? 'selbst' : `sitz ${['', 'links', 'oben', 'rechts'][(i - me + 4) % 4]}`}${dran ? ' dran' : ''}${p.online ? '' : ' weg'}`;
     d.schild.textContent = p.name;
     d.geber.hidden = g.geber !== i;
-    d.rolle.textContent = g.spiel && i === g.spieler ? 'Spieler' : g.partner === i ? 'Partner' : geheim ? 'Partner, geheim' : g.kontra === i ? 'Kontra' : '';
-    d.rolle.className = `rolle${g.spiel && i === g.spieler ? ' spieler' : ''}`; d.rolle.hidden = !d.rolle.textContent;
+    d.rolle.textContent = g.spiel && i === g.spieler ? 'Spieler' : g.partner === i || geheim ? 'Partner des Spielers' : g.kontra === i ? 'Kontra' : '';
+    d.rolle.className = `rolle${g.spiel && i === g.spieler ? ' spieler' : g.partner === i || geheim ? ' partner' : ''}`; d.rolle.hidden = !d.rolle.textContent;
     const st = g.stiche[i];
     d.notiz.textContent = p.standin ? 'Bot vertritt' : !p.online ? 'getrennt' : !g.spiel || g.phase === 'wahl' ? gesagt(g.gesagt[i]) || `${minus(g.stand[i])} Punkte` : st === 1 ? '1 Stich' : `${st} Stiche`;
   });
@@ -479,7 +500,7 @@ function renderKnoepfe() {
       for (const art of g.wahl) { const a = R.ARTEN[art]; if (a.ruf || a.trumpf === 'wahl') btn(a.name, '', () => { wahlArt = art; sicher = null; renderKnoepfe(); renderHand(); masse(); }); else zug('w' + art, '', { type: 'spiel', art }, a.name); }
     } else {
       const a = R.ARTEN[wahlArt]; text = a.ruf ? 'Welche Sau rufst du?' : 'Welche Farbe wird Trumpf?';
-      for (const f of a.ruf ? R.rufbar(g.hand) : R.soloFarben(g.hand)) mitFarbe(zug('f' + f, 'mitbild', { type: 'spiel', art: wahlArt, farbe: f }, R.FARBNAME[f]), f);
+      for (const f of a.ruf ? R.rufbar(g.hand) : R.soloFarben(g.hand, wahlArt)) mitFarbe(zug('f' + f, 'mitbild', { type: 'spiel', art: wahlArt, farbe: f }, R.FARBNAME[f]), f);
       btn('Zurück', 'quiet', () => { wahlArt = null; sicher = null; renderKnoepfe(); renderHand(); masse(); });
     }
   } else if (g.phase === 'zusammen') text = 'Alle sagen „Weiter“. Es wird neu gegeben.';
@@ -506,13 +527,13 @@ function renderLehre() {
     const vier = g.hand.filter((c) => R.gruppe(c, sp) === sp.sau[0]).length >= 4;
     t = `Du hast die gerufene Sau und gehörst zu ${nm(g.spieler)}. Das weißt nur du.${lernen && ichDran() && !g.stich.length && !g.gesucht && vier ? ' Davonlaufen ist möglich.' : ''}`;
   } else if (lernen && spieltGerade(g) && letzter) t = `Letzter Stich an ${g.letzter.seat === state.seat ? 'dich' : nm(g.letzter.seat)}: ${R.warum(letzter, sp)}`;
-  else if (lernen && g.phase === 'wahl' && ichDran() && !wahlArt && !g.wahl.includes('sauspiel') && g.mindest < 2) t = 'Ein Sauspiel geht nicht, weil du keine Sau rufen kannst.';
+  else if (lernen && g.phase === 'wahl' && ichDran() && !wahlArt && !g.wahl.includes('sauspiel') && g.mindest <= 1) t = 'Ein Sauspiel geht nicht, weil du keine Sau rufen kannst.';
   else if (lernen && g.phase === 'spiel' && ichDran() && !letzter) t = 'Die Karten mit goldenem Rand sind Trumpf.';
   x.hidden = !t && !(lernen && spieltGerade(g)); lernText(x, t);
 }
 
 /* ---------- Hand: sortiert passend zum Spiel ---------- */
-const sortSpiel = (g) => g.spiel || (wahlArt && R.ARTEN[wahlArt].trumpf !== 'wahl' ? { art: wahlArt } : { art: 'sauspiel' });
+const sortSpiel = (g) => g.spiel || (wahlArt && wahlArt !== 'solo' && wahlArt !== 'solotout' ? { art: wahlArt } : { art: 'sauspiel' });
 function renderHand(events = []) {
   const g = state.game, box = $('hand3'), n = g.hand.length, sp = sortSpiel(g);
   box.classList.toggle('deal', events.some((e) => e.t === 'austeilen'));
@@ -696,7 +717,7 @@ function showStats(m) {
   d.replaceChildren(el('h2', '', 'Statistik'));
   for (const p of m.list) {
     const w = el('section', 'zahlen'), dl = el('dl');
-    for (const [t, x] of [['Spiele', p.spiele], ['Siege', p.siege], ['Punkte', minus(p.punkte)], ['Sauspiele gewonnen', p.sauspiele], ['Wenze gewonnen', p.wenze], ['Soli gewonnen', p.soli], ['Schneider', p.schneider], ['Höchster Gewinn', p.gewinn == null ? '–' : p.gewinn]]) { const c = el('div'); c.append(el('dt', '', t), el('dd', '', x)); dl.append(c); }
+    for (const [t, x] of [['Spiele', p.spiele], ['Siege', p.siege], ['Punkte', minus(p.punkte)], ['Sauspiele gewonnen', p.sauspiele], ['Wenze und Geier gewonnen', p.wenze], ['Soli gewonnen', p.soli], ['Schneider', p.schneider], ['Höchster Gewinn', p.gewinn == null ? '–' : p.gewinn]]) { const c = el('div'); c.append(el('dt', '', t), el('dd', '', x)); dl.append(c); }
     w.append(el('h3', '', p.name), dl); d.append(w);
   }
   if (m.gaeste.length) d.append(el('p', 'small', `Ohne Statistik, weil als Gast dabei: ${m.gaeste.join(', ')}.`));
@@ -778,7 +799,7 @@ async function animate(e, next) {
     case 'zusammen': toast('Alle sagen „Weiter“, es wird neu gegeben.', 2300); break;
     case 'spiel': {
       state = { ...next, game: { ...next.game, stich: [], hand: state.game.hand, phase: 'austeilen', turn: null, darfKontra: false } }; renderInfo(); renderSitze();
-      const sp = e.spiel, f = sp.sau || (sp.farbe ? sp.farbe + 'O' : sp.art.startsWith('wenz') ? 'EU' : 'EO');
+      const sp = e.spiel, f = sp.sau || (sp.farbe || 'E') + R.ARTEN[sp.art].herren[0];
       moment(gross(Cards.svg(f), R.ARTEN[sp.art].name, sp.art === 'ramsch' ? 'Jeder spielt für sich' : `${e.seat === me ? 'Du spielst' : `${nm(e.seat, next)} spielt`}${sp.sau ? ` auf die ${R.name(sp.sau)}` : sp.farbe ? `, ${R.FARBNAME[sp.farbe]} ist Trumpf` : ''}`), 1700);
       await wait(1450); break;
     }
@@ -794,7 +815,7 @@ async function animate(e, next) {
       Klang.play('karte');
       break;
     }
-    case 'sau': toast(e.seat === me ? 'Jetzt wissen alle, dass du der Partner bist.' : `Die gerufene Sau! ${nm(e.seat, next)} ist der Partner.`, 2300); Klang.play('treffer'); break;
+    case 'sau': toast(e.seat === me ? `Jetzt wissen alle, dass du zu ${nm(next.game.spieler, next)} gehörst.` : `Die gerufene Sau! ${nm(e.seat, next)} ist der Partner des Spielers.`, 2300); Klang.play('treffer'); break;
     case 'abraeumen': {
       if (calm.matches) break;
       const w = kw(), z = figur(e.seat), k = [...$('mitte').children], orte = k.map((x) => mid(rect(x)));

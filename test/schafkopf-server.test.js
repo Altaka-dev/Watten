@@ -66,7 +66,7 @@ test('Seite, Einladungslink, Verwechslung der Spiele, immer vier Plätze, Regeln
     assert.match((await x.ask({ type: 'join', spiel: 'schafkopf', code: cs[0].key.code, name: 'E' }, 'error')).message, /vier Spieler/);
     for (const spiel of [undefined, 'schwimmen', 'stiche']) assert.equal((await x.ask({ type: 'join', spiel, code: cs[0].key.code, name: 'E' }, 'anderesSpiel', 'joined')).spiel, 'schafkopf');
     assert.match((await cs[1].ask({ type: 'rules', rules: { kontra: false } }, 'error')).message, /Gastgeber/); assert.match((await cs[1].ask({ type: 'start' }, 'error')).message, /Gastgeber/);
-    cs[0].send({ type: 'rules', rules: { kontra: false, spiele: 32, weiter: 'ramsch' } }); await cs[3].until((c) => c.s.rules.spiele === 32); assert.deepEqual(cs[3].s.rules, { weiter: 'ramsch', kontra: false, laufende: true, tout: true, spiele: 32 });
+    cs[0].send({ type: 'rules', rules: { kontra: false, spiele: 32, weiter: 'ramsch' } }); await cs[3].until((c) => c.s.rules.spiele === 32); assert.deepEqual(cs[3].s.rules, { weiter: 'ramsch', kontra: false, laufende: true, tout: true, geier: true, farbwenz: true, farbgeier: true, spiele: 32 });
     for (const i of [2, 3]) cs[i].send({ type: 'leave' }); await cs[0].until((c) => c.s.players.filter(Boolean).length === 2);
     cs[0].send({ type: 'start' }); await cs[1].until((c) => c.s.game); assert.deepEqual(cs[1].s.players.map((p) => p.bot), [false, false, true, true], 'freie Plätze füllen Bots');
     assert.equal(cs[0].s.game.hand.length, 8); assert.match((await cs[0].ask({ type: 'act', action: { type: 'quatsch' } }, 'error')).message, /geht nicht/);
@@ -104,7 +104,7 @@ test('Statistik zählt Sauspiel, Wenz, Solo, Sie und Schneider richtig', async (
   const seats = [{ uid: 'a' }, { uid: 'b' }, {}, { uid: 'd' }], z = (e) => { gezaehlt.length = 0; Raum.prototype.zaehlen.call({ seats }, [{ t: 'ergebnis', ...e }]); return Object.fromEntries(gezaehlt); };
   let r = z({ art: 'sauspiel', punkte: [2, 2, -2, -2], seiteS: [0, 1], schneider: true });
   assert.deepEqual(r.a, { ...statLeer, spiele: 1, siege: 1, punkte: 2, sauspiele: 1, schneider: 1, gewinn: 2 }); assert.deepEqual(r.d, { ...statLeer, spiele: 1, punkte: -2 }); assert.equal(Object.keys(r).length, 3, 'Gäste zählen nicht');
-  r = z({ art: 'wenztout', punkte: [-10, 30, -10, -10], seiteS: [1] }); assert.equal(r.b.wenze, 1); assert.equal(r.a.wenze, 0); r = z({ art: 'solo', punkte: [5, -15, 5, 5], seiteS: [1] }); assert.equal(r.b.soli, 0); assert.equal(r.a.soli, 0); assert.equal(r.a.siege, 1); assert.equal(z({ art: 'sie', punkte: [156, -52, -52, -52], seiteS: [0] }).a.soli, 1); assert.equal(z({ art: 'ramsch', punkte: [1, 1, 1, -3] }).a.siege, 1);
+  r = z({ art: 'wenztout', punkte: [-10, 30, -10, -10], seiteS: [1] }); assert.equal(r.b.wenze, 1); assert.equal(r.a.wenze, 0); for (const art of ['geier', 'farbwenz', 'farbgeier']) { r = z({ art, punkte: [-5, 15, -5, -5], seiteS: [1] }); assert.equal(r.b.wenze, 1, art); assert.equal(r.b.soli, 0); } r = z({ art: 'solo', punkte: [5, -15, 5, 5], seiteS: [1] }); assert.equal(r.b.soli, 0); assert.equal(r.a.soli, 0); assert.equal(r.a.siege, 1); assert.equal(z({ art: 'sie', punkte: [156, -52, -52, -52], seiteS: [0] }).a.soli, 1); assert.equal(z({ art: 'ramsch', punkte: [1, 1, 1, -3] }).a.siege, 1);
 });
 
 test('Endlos: nur der Gastgeber beendet nach einem Spiel; Verbindung weg: Bot springt ein; Anstupsen; zurück an den Tisch', { timeout: 120000 }, async () => {
@@ -145,7 +145,8 @@ test('Kontra und Retour über den Server, der Partner bekommt keinen Knopf', { t
 });
 
 test('Bots: 1.000 komplette Spiele ohne verbotenen Zug, vernünftige Ansagen, besser als Zufall', { timeout: 120000 }, () => {
-  const g = new Game({ rules: { spiele: 0, weiter: 'ramsch' } }), z = {}; let gewonnen = 0, sau = 0; const gegenZufall = [0, 0, 0, 0];
+  for (const extra of [false, true]) {
+  const g = new Game({ rules: { spiele: 0, weiter: 'ramsch', geier: extra, farbwenz: extra, farbgeier: extra } }), z = {}; let gewonnen = 0, sau = 0; const gegenZufall = [0, 0, 0, 0];
   for (let n = 0; n < 1000;) {
     if (g.phase === 'pause') { let e = false; for (const i of [0, 1, 2, 3]) { const a = g.phase === 'pause' && Bots.decide(g.botView(i)); if (a) { g.act(i, a); e = true; } } if (!e) g.tick(); continue; }
     if (g.phase === 'spielende') { n++; z[g.spiel.art] = (z[g.spiel.art] || 0) + 1; if (g.spiel.sau) { sau++; if (g.ergebnis.gewonnen) gewonnen++; } g.ergebnis.punkte.forEach((p, i) => { gegenZufall[i] += p; }); g.naechstes(); continue; }
@@ -155,7 +156,9 @@ test('Bots: 1.000 komplette Spiele ohne verbotenen Zug, vernünftige Ansagen, be
     if (a.type === 'karte' && i % 2) a.karte = w(R.erlaubt(g.haende[i], g.stich.map((x) => x.karte), g.spiel, g.gesucht));
     g.act(i, a); // wirft bei einem verbotenen Zug
   }
-  assert.ok(gegenZufall[0] + gegenZufall[2] > 300, `Bots gegen Zufall: ${gegenZufall}`); assert.ok(gewonnen / sau > 0.55, `Sauspiele gewonnen: ${gewonnen}/${sau}`); assert.ok(z.ramsch < 300 && z.sauspiel > 400, JSON.stringify(z));
+  assert.ok(gegenZufall[0] + gegenZufall[2] > 300, `Bots gegen Zufall: ${gegenZufall}`); assert.ok(gewonnen / sau > 0.55, `Sauspiele gewonnen: ${gewonnen}/${sau}`); assert.ok(z.ramsch < 300 && z.sauspiel > (extra ? 300 : 400), JSON.stringify(z));
+  for (const x of ['geier', 'farbwenz', 'farbgeier']) assert.equal(!!z[x], extra, JSON.stringify(z)); if (extra) console.log('# Bots mit Zusatzspielen', JSON.stringify(z));
+  }
 });
 
 test('Bots verraten den Partner nicht: gleiche Sicht, gleiche Entscheidung, egal wer die Sau hat', () => {

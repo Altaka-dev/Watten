@@ -26,39 +26,47 @@ for (const spiel of ['watten', 'schwimmen', 'stiche', 'schafkopf', 'blackjack', 
 <body class="start">
 <div class="ecke">
   <button id="btn-person" type="button" aria-label="Konto"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.200"/><path d="M4 20.500c0-5 3.500-7.500 8-7.500s8 2.500 8 7.500z"/></svg></button>
-  <button id="btn-einst" type="button" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 2h4l.6 2.700 1.900.8 2.400-1.500 2.800 2.800-1.500 2.400.8 1.900 2.700.6v4l-2.700.6-.8 1.900 1.500 2.400-2.800 2.800-2.400-1.500-1.900.8L14 22h-4l-.6-2.700-1.900-.8-2.400 1.500-2.800-2.800 1.500-2.400-.8-1.900L.3 14v-4l2.700-.6.800-1.900L2.300 5.100l2.800-2.800 2.400 1.500 1.900-.8zM12 8.200a3.800 3.800 0 100 7.600 3.800 3.800 0 000-7.600z"/></svg></button>
+  <button id="btn-einst" type="button" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" stroke-linejoin="round" d="M10.29 4.29L10.52 1.5L13.48 1.5L13.71 4.29A7.9 7.9 0 0 1 16.24 5.34L18.38 3.53L20.47 5.62L18.66 7.76A7.9 7.9 0 0 1 19.71 10.29L22.5 10.52L22.5 13.48L19.71 13.71A7.9 7.9 0 0 1 18.66 16.24L20.47 18.38L18.38 20.47L16.24 18.66A7.9 7.9 0 0 1 13.71 19.71L13.48 22.5L10.52 22.5L10.29 19.71A7.9 7.9 0 0 1 7.76 18.66L5.62 20.47L3.53 18.38L5.34 16.24A7.9 7.9 0 0 1 4.29 13.71L1.5 13.48L1.5 10.52L4.29 10.29A7.9 7.9 0 0 1 5.34 7.76L3.53 5.62L5.62 3.53L7.76 5.34A7.9 7.9 0 0 1 10.29 4.29zM12 8.4a3.6 3.6 0 100 7.2 3.6 3.6 0 000-7.2z"/></svg></button>
 </div>
 <main>
   <h1><img src="img/start-schriftzug.webp" alt="Kartenrunde, Kartenspiele online" width="820" height="268"></h1>
-  <div class="kacheln">
-    <a class="kachel k-watten" href="/watten">
-      <span class="bild"><span class="karten" data-karten="S7 HK E7" aria-hidden="true"></span><img class="name" src="img/start-name-watten.webp" alt="Watten" width="354" height="129"></span>
-      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
-    </a>
-    <a class="kachel k-schwimmen" href="/schwimmen">
-      <span class="bild"><span class="karten" data-karten="HX HA HO" aria-hidden="true"></span><img class="welle" src="img/start-welle.webp" alt="" width="344" height="70"><img class="name" src="img/start-name-schwimmen.webp" alt="Schwimmen" width="368" height="127"></span>
-      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
-    </a>
-    <a class="kachel k-stiche" href="/stiche">
-      <span class="bild"><span class="karten eigen" data-karten="R13 Z2 Y12" aria-hidden="true"></span><img class="hut" src="img/start-hut.webp" alt="" width="196" height="126"><img class="uhr" src="img/start-sanduhr.webp" alt="" width="72" height="88"><img class="name" src="img/start-name-wizard.webp" alt="" width="257" height="82"></span>
-      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
-    </a>
-    <a class="kachel k-schafkopf" href="/schafkopf">
-      <span class="bild"><span class="karten" data-karten="GO EO EU" aria-hidden="true"></span><strong class="name">Schafkopf</strong></span>
-      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
-    </a>
-    <a class="kachel k-blackjack" href="/blackjack">
-      <span class="bild"><span class="karten franz" data-karten="KK PA HD" aria-hidden="true"></span><strong class="name">Blackjack</strong></span>
-      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
-    </a>
-    <a class="kachel k-musikquiz" href="/musikquiz">
-      <span class="bild"><span class="scheibe" aria-hidden="true"></span><strong class="name">Musikquiz</strong></span>
-      <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
-    </a>
-  </div>
+  <!-- Neue Kategorie: einen Abschnitt „gruppe“ kopieren. Die Kachel auf der ersten Seite macht start.js daraus,
+       ihr Bild heißt img/start-gruppe-<data-gruppe>.webp (792 x 568, mit Schriftzug). Neues Spiel: eine Kachel in den passenden Abschnitt setzen. -->
+  <nav id="gruppen" class="kacheln gruppen" aria-label="Kategorien"></nav>
+  <section class="gruppe" data-gruppe="stammtisch" data-name="Stammtisch" data-knopf="Spiele &amp; Klassiker" hidden>
+    <div class="gkopf"><a class="btn zurueck" href="#">Zurück</a><h2>Stammtisch</h2></div>
+    <div class="kacheln">
+      <a class="kachel k-schafkopf" href="/schafkopf">
+        <span class="bild"><span class="karten" data-karten="GO HK GU" aria-hidden="true"></span><img class="name" src="img/start-name-schafkopf.webp" alt="Schafkopf" width="624" height="318"></span>
+        <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+      </a>
+      <a class="kachel k-watten" href="/watten">
+        <span class="bild"><span class="karten" data-karten="S7 HK E7" aria-hidden="true"></span><img class="name" src="img/start-name-watten.webp" alt="Watten" width="354" height="129"></span>
+        <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+      </a>
+      <a class="kachel k-schwimmen" href="/schwimmen">
+        <span class="bild"><span class="karten" data-karten="HX HA HO" aria-hidden="true"></span><img class="welle" src="img/start-welle.webp" alt="" width="344" height="70"><img class="name" src="img/start-name-schwimmen.webp" alt="Schwimmen" width="368" height="127"></span>
+        <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+      </a>
+      <a class="kachel k-stiche" href="/stiche">
+        <span class="bild"><span class="karten eigen" data-karten="R13 Z2 Y12" aria-hidden="true"></span><img class="hut" src="img/start-hut.webp" alt="" width="196" height="126"><img class="uhr" src="img/start-sanduhr.webp" alt="" width="72" height="88"><img class="name" src="img/start-name-wizard.webp" alt="" width="257" height="82"></span>
+        <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+      </a>
+    </div>
+  </section>
+  <section class="gruppe" data-gruppe="gluecksspiel" data-name="Glücksspiel" data-knopf="Casino &amp; Kartenspiele" hidden>
+    <div class="gkopf"><a class="btn zurueck" href="#">Zurück</a><h2>Glücksspiel</h2></div>
+    <div class="kacheln">
+      <a class="kachel k-blackjack" href="/blackjack">
+        <span class="bild"><span class="karten franz" data-karten="PA PB" aria-hidden="true"></span><img class="lorbeer" src="img/start-lorbeer.webp" alt="" width="86" height="174"><img class="name" src="img/start-name-blackjack.webp" alt="Blackjack" width="632" height="348"></span>
+        <span class="spielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Spielen</span>
+      </a>
+    </div>
+    <p class="planung">Weitere Spiele in Planung …</p>
+  </section>
   <div class="unten">
     <a class="abendlink" href="/abend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0zM7 5H3.500c0 3.500 1.500 5 4 5M17 5h3.500c0 3.500-1.500 5-4 5M12 13v4M8 21h8M9.500 21c0-2 1-4 2.500-4s2.500 2 2.500 4"/></svg><span><strong>Spieleabend</strong>Mehrere Spiele, ein Gesamtsieger</span></a>
-    <p class="planung"><span aria-hidden="true">+</span>Weitere Spiele<br>in Planung …</p>
+    <a class="abendlink quizlink" href="/musikquiz"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="3.500"/><path d="M12 5.500a6.500 6.500 0 0 1 6.500 6.500"/></svg><span><strong>Musikquiz</strong>Lied hören und raten</span></a>
   </div>
 </main>
 <div id="toast" role="status"></div>
