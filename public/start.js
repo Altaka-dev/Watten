@@ -50,3 +50,8 @@ $('btn-app').onclick = async () => {
   if (anbieten) { const a = anbieten; anbieten = null; a.prompt(); return; }
   $('dlg-einst').close(); $('dlg-app').showModal();
 };
+
+/* Der kostenlose Server schläft nach einer Viertelstunde ein. Kommt man zur offenen Startseite zurück, wird er gleich geweckt, nicht erst beim Antippen eines Spiels. */
+let geweckt = Date.now();
+function wecken() { if (document.hidden || Date.now() - geweckt < 5 * 60_000) return; geweckt = Date.now(); fetch('/healthz', { cache: 'no-store' }).catch(() => {}); }
+document.addEventListener('visibilitychange', wecken); addEventListener('pageshow', wecken); addEventListener('focus', wecken); addEventListener('pointerdown', wecken, { passive: true });
