@@ -20,8 +20,9 @@ body.stiche.playing:before{background:url(img/stiche-tisch.webp) center/cover}
 .stiche .dran .fig{box-shadow:0 0 0 4px var(--honey),0 0 30px 8px #ffcf5a90}
 .stiche .platz .portrait{width:min(88px,100%);box-shadow:0 4px 12px #000a}.stiche .platz.ich .portrait{box-shadow:0 0 0 3px var(--honey),0 4px 12px #000a}
 .stiche .platz .leer{width:min(88px,100%);aspect-ratio:1;border-radius:50%}
-.stiche .avatars{grid-template-columns:repeat(8,minmax(0,1fr))}.stiche .awahl{font-size:13px}.stiche #dlg-avatar{width:min(780px,94vw)}
-@media(max-width:699px){.stiche .avatars{grid-template-columns:repeat(4,minmax(0,1fr))}.stiche .awahl{font-size:11px;hyphens:auto}}
+.stiche .avatars{grid-template-columns:repeat(8,minmax(0,1fr))}.stiche .awahl{font-size:14px}.stiche .awahl .portrait{max-width:92px}.stiche #dlg-avatar{width:min(1040px,94vw)}
+@media(max-width:1023px){.stiche .avatars{grid-template-columns:repeat(4,minmax(0,1fr))}.stiche #dlg-avatar{width:min(680px,94vw)}}
+@media(max-width:519px){.stiche .avatars{gap:12px 6px}.stiche .awahl{font-size:11.5px}}
 .sieger3 .portrait.rund{width:96px}
 
 /* Punktezettel auf dem Tisch */
